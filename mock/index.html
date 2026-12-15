@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en" data-can-theme="terminal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image Metadata Editor (mock)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-mono@5/400.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<style>
+  /* Mock only: CAN terminal tokens copied from can-tokens.css. The real app links the CAN css files. */
+  :root {
+    color-scheme: dark;
+    --can-font-family-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+    --can-desk: #383838; --can-desk-dot: #444444; --can-win: #171717; --can-line: #2e2e2e;
+    --can-line-soft: #232323; --can-field: #0f0f0f; --can-hover: #222222;
+    --can-select: rgba(255, 255, 255, 0.07); --can-text: #878787; --can-text-hi: #d6d6d6;
+    --can-text-lo: #5c5c5c; --can-chrome: #a8a8a8; --can-accent: #2bdc2b; --can-warn: #e8b23a;
+    --can-danger: #e06a5a; --can-shadow: 0 4px 12px rgba(0, 0, 0, 0.07);
+    --can-strong: color-mix(in srgb, var(--can-text-hi) 14%, var(--can-win));
+    --can-line-strong: color-mix(in srgb, var(--can-text) 45%, var(--can-win));
+    --can-accent-soft: color-mix(in srgb, var(--can-accent) 35%, transparent);
+    --can-radius-window: 5px; --can-radius-control: 3px; --can-radius-tiny: 2px;
+    /* type: one step up from CAN's sizes, for a form that is read and typed in */
+    --fs-meta: 10.5px; --fs-label: 11.5px; --fs-control: 12px; --fs-lead: 13px;
+  }
+  * , *::before, *::after { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body { margin: 0; font-family: var(--can-font-family-mono); font-size: var(--fs-control); line-height: 1.45;
+    color: var(--can-text); background: var(--can-desk); -webkit-font-smoothing: antialiased; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  ::selection { background: var(--can-accent-soft); }
+  :focus-visible { outline: 1px solid var(--can-accent); outline-offset: 1px; }
+
+  .app { display: flex; flex-direction: column; min-height: 100vh; }
+  .topbar { min-height: 42px; flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 10px; }
+  .brand { color: var(--can-text-hi); font-size: var(--fs-lead); letter-spacing: .02em; white-space: nowrap; }
+  .brand-file { color: var(--can-chrome); opacity: .7; margin-left: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-end { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--can-accent); margin-left: 6px; }
+  .status-dot.is-warn { background: var(--can-warn); }
+
+  .workspace { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 450px; gap: 8px; padding: 0 8px; align-items: start; }
+  .stage { border-radius: var(--can-radius-window); min-height: calc(100vh - 42px - 26px - 8px);
+    background-image: radial-gradient(var(--can-desk-dot) 0.7px, transparent 0.8px); background-size: 28px 28px;
+    display: grid; place-items: center; padding: 24px; position: sticky; top: 0; }
+  .photo { width: min(100%, 720px); aspect-ratio: 4 / 3; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+    background: linear-gradient(160deg, #c9d6cf 0%, #e9dfc9 45%, #d7b79a 100%); /* stands in for the user's image */
+    display: grid; place-items: center; color: rgba(0, 0, 0, .4); }
+  .side { display: flex; flex-direction: column; gap: 8px; padding-bottom: 8px; }
+  @media (max-width: 900px) {
+    .workspace { grid-template-columns: 1fr; }
+    .stage { position: static; min-height: 0; padding: 12px; }
+    .brand-file { display: none; }
+  }
+
+  .window { background: var(--can-win); border: 1px solid var(--can-line); border-radius: var(--can-radius-window); box-shadow: var(--can-shadow); }
+  .window-bar { height: 27px; display: flex; align-items: center; justify-content: space-between; padding: 0 4px 0 10px;
+    border-bottom: 1px solid var(--can-line); font-size: var(--fs-meta); user-select: none; }
+  .window-meta { color: var(--can-text-lo); margin-left: 8px; }
+  .window.is-minimised .window-bar { border-bottom-color: transparent; }
+  .window.is-minimised .window-body { display: none; }
+  .window-body { display: flex; flex-direction: column; gap: 8px; padding: 10px; }
+
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0;
+    color: var(--can-text); padding: 4px 6px; border-radius: var(--can-radius-control); cursor: pointer; }
+  .icon-btn:hover { background: var(--can-hover); color: var(--can-text-hi); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 10px;
+    border: 1px solid var(--can-line); border-radius: var(--can-radius-control); background: transparent;
+    color: var(--can-text); cursor: pointer; white-space: nowrap; }
+  .btn:hover:not(:disabled) { color: var(--can-text-hi); border-color: var(--can-text); }
+  .btn.is-primary { color: var(--can-text-hi); background: var(--can-strong); border-color: var(--can-line-strong); }
+  .btn.is-danger:hover:not(:disabled) { color: var(--can-danger); border-color: var(--can-danger); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .topbar .btn { background: var(--can-win); }
+  .topbar .btn.is-primary { background: var(--can-strong); }
+  .btn i { font-size: 11px; }
+
+  .grid { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 6px; align-items: center; }
+  .grid > label { font-size: var(--fs-label); }
+  .grid > label::before { content: '›'; color: transparent; margin-right: 6px; }
+  .grid.is-changed > label { color: var(--can-text-hi); }
+  .grid.is-changed > label::before { color: var(--can-accent); }
+  .value { color: var(--can-text-hi); font-variant-numeric: tabular-nums; }
+  input, select, textarea { width: 100%; padding: 6px 8px; background: var(--can-field); color: var(--can-text-hi);
+    border: 1px solid var(--can-line); border-radius: var(--can-radius-control); outline: none; }
+  input::placeholder, textarea::placeholder { color: var(--can-text-lo); }
+  input:focus, select:focus, textarea:focus { border-color: var(--can-line-strong); }
+  textarea { resize: vertical; min-height: 52px; line-height: 1.35; }
+  select { appearance: none; padding-right: 20px; cursor: pointer; background-repeat: no-repeat; background-size: 4px 4px;
+    background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
+    background-image: linear-gradient(45deg, transparent 50%, var(--can-text) 50%), linear-gradient(135deg, var(--can-text) 50%, transparent 50%); }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .datetime { display: grid; grid-template-columns: minmax(0, 1fr) 98px; gap: 6px; }
+  .search { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; background: var(--can-field);
+    border: 1px solid var(--can-line); border-radius: var(--can-radius-control); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 4px 1px 7px; color: var(--can-text-hi);
+    border: 1px solid var(--can-line); border-radius: var(--can-radius-tiny); font-size: var(--fs-label); }
+  .chip button { border: 0; background: none; color: var(--can-text-lo); cursor: pointer; padding: 0 2px; }
+  .chip button:hover { color: var(--can-text-hi); }
+  .chips input { flex: 1; min-width: 90px; border: 0; padding: 2px 4px; background: transparent; }
+  .place { font-size: var(--fs-label); color: var(--can-text); }
+  .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  #map { height: 220px; border: 1px solid var(--can-line); border-radius: var(--can-radius-control); background: var(--can-field); z-index: 0; }
+  .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) grayscale(.75) brightness(.85) contrast(.95); }
+  .leaflet-container { font-family: var(--can-font-family-mono); font-size: 10px; }
+  .leaflet-bar { border: 1px solid var(--can-line) !important; border-radius: var(--can-radius-control) !important; box-shadow: none !important; }
+  .leaflet-bar a { background: var(--can-win) !important; color: var(--can-text) !important; border-bottom-color: var(--can-line) !important;
+    width: 24px !important; height: 24px !important; line-height: 22px !important; font-size: 14px !important; }
+  .leaflet-bar a:hover { color: var(--can-text-hi) !important; background: var(--can-hover) !important; }
+  .leaflet-control-attribution { background: var(--can-win) !important; color: var(--can-text-lo) !important; }
+  .leaflet-control-attribution a { color: var(--can-text) !important; }
+  .pin { width: 12px; height: 12px; border-radius: 50%; background: var(--can-accent);
+    box-shadow: 0 0 0 4px var(--can-accent-soft); cursor: grab; }
+
+  .statusbar { flex: none; height: 26px; display: flex; align-items: center; gap: 7px; padding: 0 12px;
+    font-size: var(--fs-meta); color: var(--can-chrome); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .pipe { opacity: .45; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <span class="brand">IMAGE-METADATA-EDITOR</span>
+    <span class="brand-file">~/IMG_2041.HEIC</span>
+    <span class="topbar-end">
+      <button class="btn"><i data-icon="open"></i>open image</button>
+      <button class="btn" id="reset"><i data-icon="reset"></i>reset</button>
+      <button class="btn is-primary" id="save" disabled><i data-icon="download"></i>download edited copy</button>
+      <span class="status-dot" id="dot" role="img" aria-label="No changes"></span>
+    </span>
+  </header>
+
+  <div class="workspace">
+    <div class="stage"><div class="photo">preview of the image</div></div>
+
+    <div class="side">
+      <section class="window">
+        <header class="window-bar"><span>~/when/</span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="grid" data-field><label>date taken</label>
+            <div class="datetime"><input type="datetime-local" step="1" value="2026-07-14T18:32:10">
+              <select aria-label="Timezone"><option>utc+01:00</option><option selected>utc+02:00</option><option>utc+05:30</option></select></div></div>
+          <div class="grid"><label>file modified</label><span class="value">2026-12-01 09:12</span></div>
+        </div>
+      </section>
+
+      <section class="window">
+        <header class="window-bar"><span>~/where/<span class="window-meta" id="place">pankow, berlin, germany</span></span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="search"><input id="q" placeholder="search for a place" aria-label="Search for a place">
+            <button class="btn"><i data-icon="search"></i>search</button></div>
+          <div id="map"></div>
+          <div class="grid" data-field id="llrow"><label>lat / long</label>
+            <div class="two"><input id="lat" value="52.55860" aria-label="Latitude"><input id="lng" value="13.38930" aria-label="Longitude"></div></div>
+          <div class="grid" data-field><label>altitude</label><input value="48" inputmode="decimal" placeholder="metres"></div>
+        </div>
+      </section>
+
+      <section class="window">
+        <header class="window-bar"><span>~/description/</span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="grid" data-field><label>title</label><input placeholder="none"></div>
+          <div class="grid" data-field><label>description</label><textarea placeholder="none"></textarea></div>
+          <div class="grid" data-field><label>keywords</label>
+            <div class="chips"><span class="chip">berlin<button aria-label="Remove berlin">&times;</button></span>
+              <span class="chip">summer<button aria-label="Remove summer">&times;</button></span>
+              <input placeholder="add a keyword" aria-label="Add a keyword"></div></div>
+        </div>
+      </section>
+
+      <section class="window">
+        <header class="window-bar"><span>~/credit/</span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="grid" data-field><label>author</label><input placeholder="none"></div>
+          <div class="grid" data-field><label>copyright</label><input placeholder="none"></div>
+        </div>
+      </section>
+
+      <section class="window">
+        <header class="window-bar"><span>~/camera/</span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="grid" data-field><label>make</label><input value="Apple"></div>
+          <div class="grid" data-field><label>model</label><input value="iPhone 15 Pro"></div>
+          <div class="grid" data-field><label>lens</label><input value="iPhone 15 Pro back triple camera 6.765mm f/1.78"></div>
+        </div>
+      </section>
+
+      <section class="window is-minimised">
+        <header class="window-bar"><span>~/more-info/<span class="window-meta">4</span></span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="false">+</button></header>
+        <div class="window-body">
+          <div class="grid"><label>exposure</label><span class="value">1/120 s, f/1.8, ISO 64</span></div>
+          <div class="grid"><label>focal length</label><span class="value">24 mm</span></div>
+          <div class="grid"><label>color profile</label><span class="value">Display P3</span></div>
+          <div class="grid"><label>software</label><span class="value">17.5.1</span></div>
+        </div>
+      </section>
+
+      <section class="window">
+        <header class="window-bar"><span>~/remove/</span>
+          <button class="icon-btn" data-min title="Minimise" aria-label="Minimise" aria-expanded="true">&minus;</button></header>
+        <div class="window-body">
+          <div class="actions">
+            <button class="btn is-danger"><i data-icon="noLocation"></i>remove location</button>
+            <button class="btn is-danger"><i data-icon="strip"></i>remove all metadata</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <footer class="statusbar">
+    <span>HEIC</span><span class="pipe">|</span><span>2.4 MB</span><span class="pipe">|</span><span>4032 x 3024</span>
+    <span class="pipe">|</span><span id="status">no changes</span>
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// Icons are named here only. Swap the set by changing these class names.
+const ICONS = {
+  open: "fa-regular fa-folder-open",
+  search: "fa-solid fa-magnifying-glass",
+  noLocation: "fa-solid fa-location-pin-lock",
+  strip: "fa-solid fa-eraser",
+  reset: "fa-solid fa-rotate-left",
+  download: "fa-solid fa-download",
+};
+document.querySelectorAll("[data-icon]").forEach(el => { el.className = ICONS[el.dataset.icon]; });
+
+document.querySelectorAll("[data-min]").forEach(btn => btn.addEventListener("click", () => {
+  const min = btn.closest(".window").classList.toggle("is-minimised");
+  btn.setAttribute("aria-expanded", String(!min));
+  btn.textContent = min ? "+" : "−";
+}));
+
+const lat = document.getElementById("lat"), lng = document.getElementById("lng");
+const map = L.map("map").setView([+lat.value, +lng.value], 12);
+// OpenStreetMap's own tiles, darkened in CSS (.leaflet-tile-pane). No key, no second provider.
+L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" }).addTo(map);
+const pin = L.marker([+lat.value, +lng.value], { draggable: true,
+  icon: L.divIcon({ className: "", html: '<div class="pin"></div>', iconSize: [12, 12], iconAnchor: [6, 6] }) }).addTo(map);
+
+function mark(row) { row.classList.add("is-changed"); update(); }
+function update() {
+  const n = document.querySelectorAll(".grid.is-changed").length;
+  const word = n === 0 ? "no changes" : n === 1 ? "1 change, not downloaded" : n + " changes, not downloaded";
+  document.getElementById("status").textContent = word;
+  document.getElementById("save").disabled = n === 0;
+  const dot = document.getElementById("dot");
+  dot.classList.toggle("is-warn", n > 0); dot.setAttribute("aria-label", word);
+}
+function setPin(p) {
+  pin.setLatLng(p); lat.value = p.lat.toFixed(5); lng.value = p.lng.toFixed(5);
+  document.getElementById("place").textContent = "place name appears here";
+  mark(document.getElementById("llrow"));
+}
+map.on("click", e => setPin(e.latlng));
+pin.on("dragend", () => setPin(pin.getLatLng()));
+[lat, lng].forEach(el => el.addEventListener("change", () => {
+  const p = L.latLng(+lat.value, +lng.value); pin.setLatLng(p); map.panTo(p);
+}));
+document.querySelectorAll("[data-field]").forEach(row => row.addEventListener("input", () => mark(row)));
+document.getElementById("reset").addEventListener("click", () => location.reload());
+</script>
+</body>
+</html>

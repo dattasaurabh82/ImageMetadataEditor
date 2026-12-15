@@ -1,0 +1,301 @@
+# Image Metadata Editor: Spec
+
+We build a small local web tool: drop one image, see its metadata the way Finder's Get Info shows it, change a few fields with friendly controls, download the edited copy.
+
+The original file is never changed. All reading and writing of metadata is done by **exiftool**.
+
+---
+
+## 1. Scope
+
+In scope:
+
+1. **One image at a time**, uploaded in the browser.
+2. **Preview** of the image for every supported format.
+3. **Info panel** with the facts a person cares about, in plain words.
+4. **Editing** of date taken, location, description fields, credit fields and camera fields.
+5. **Remove actions**: strip location only, strip all metadata.
+6. **Download** of the edited copy.
+
+Out of scope:
+
+1. Batch editing.
+2. Editing files in place on disk.
+3. Video files.
+4. Accounts, a database, any stored history.
+
+---
+
+## 2. Stack
+
+| Part | Choice | Why |
+| --- | --- | --- |
+| Language | Python `3.13` | uv managed, wheels exist for every dependency |
+| Server | FastAPI on uvicorn | small, typed request validation, streaming uploads and downloads |
+| Metadata | exiftool as a subprocess | one tool for all formats, already on the Mac, one `apt` package on Linux |
+| Previews | Pillow plus pillow-heif | decodes JPEG, PNG, WebP, TIFF and HEIC on macOS and Linux alike |
+| Frontend | plain HTML, CSS, JS | no build step, three static files |
+| Map | Leaflet with OpenStreetMap tiles, darkened in CSS | free, no key, no second tile provider |
+| Place search | Nominatim, called by our server | free, no key |
+| Icons | Font Awesome from a CDN | named in one place in `app.js` |
+| Look | CAN design language, terminal theme | `can-tokens.css` and `can-components.css` copied into `static/can/` |
+| Hosting | Dockerfile | same image runs on any Linux server |
+
+> [!Important]
+> Nominatim's usage policy forbids search-as-you-type from the browser. So the search runs only when the user presses Enter or the search button, goes through our server with a proper `User-Agent`, is limited to one request per second and is cached in memory.
+
+Verified on the Mac on `2026-12-15`: exiftool `13.68`, uv `0.7.19`, git `2.56.1`.
+
+---
+
+## 3. Layout of the repo
+
+```text
+ImageMetadataEditor/
+├── main.py            FastAPI app, routes, startup checks
+├── exif.py            the only place that runs exiftool
+├── preview.py         makes the JPEG preview
+├── store.py           temp folders per upload, cleanup
+├── geocode.py         Nominatim search and reverse lookup
+├── static/
+│   ├── index.html
+│   ├── app.css
+│   └── app.js
+├── tests/
+├── Dockerfile
+├── pyproject.toml
+├── README.md
+├── SPEC.md
+├── CONTEXT.md
+└── LOG.md
+```
+
+---
+
+## 4. Flow
+
+```mermaid
+flowchart LR
+    A["Browser<br/>drop image"] --> B["POST /api/upload"]
+    B --> C["store.py<br/>temp folder"]
+    C --> D["exif.py<br/>read tags"]
+    C --> E["preview.py<br/>JPEG preview"]
+    D --> F["Browser<br/>info panel"]
+    E --> F
+    F --> G["POST /api/apply"]
+    G --> H["exif.py<br/>write to a copy"]
+    H --> I["Browser<br/>download"]
+```
+
+---
+
+## 5. API
+
+All routes answer JSON unless noted. Errors answer `{"error": "plain sentence"}` with a fitting status code.
+
+### `POST /api/upload`
+
+Multipart form: `file`, and `last_modified` (milliseconds, from the browser's `File.lastModified`).
+
+```json
+{
+  "id": "b3f1...",
+  "filename": "IMG_2041.HEIC",
+  "format": "HEIC",
+  "writable": true,
+  "can_strip_all": true,
+  "fields": {
+    "taken": "2026-07-14T18:32:10",
+    "offset": "+02:00",
+    "latitude": 52.5586,
+    "longitude": 13.3893,
+    "altitude": 48.2,
+    "title": "",
+    "description": "",
+    "keywords": ["berlin", "summer"],
+    "author": "",
+    "copyright": "",
+    "make": "Apple",
+    "model": "iPhone 15 Pro",
+    "lens": "iPhone 15 Pro back triple camera 6.765mm f/1.78"
+  },
+  "info": {
+    "file_modified": "2026-12-01T09:12:44",
+    "size_bytes": 2412331,
+    "width": 4032,
+    "height": 3024,
+    "color_profile": "Display P3",
+    "exposure": "1/120 s, f/1.8, ISO 64",
+    "focal_length": "24 mm",
+    "software": "17.5.1"
+  }
+}
+```
+
+A field that the file does not have is `null`.
+
+### `GET /api/preview/{id}`
+
+Answers a JPEG, longest side `1600` px, rotated upright.
+
+### `POST /api/apply/{id}`
+
+Body: only the fields that changed, plus an optional `strip`.
+
+```json
+{
+  "fields": {
+    "taken": "2026-07-14T18:32:10",
+    "offset": "+02:00",
+    "latitude": 48.7758,
+    "longitude": 9.1829
+  },
+  "strip": null
+}
+```
+
+`strip` is `null`, `"location"` or `"all"`. A field set to `null` is removed from the file.
+
+Answers the edited file as a download named `<original name>_edited.<ext>`. Every apply starts again from the untouched upload, so the user can change their mind and download again.
+
+### `GET /api/geocode?q=`
+
+Answers up to five places: `[{"name": "...", "latitude": 0, "longitude": 0}]`.
+
+### `GET /api/reverse?lat=&lon=`
+
+Answers `{"name": "Pankow, Berlin, Germany"}` for the label under the map.
+
+### `GET /api/health`
+
+Answers `{"ok": true, "exiftool": "13.68"}`.
+
+---
+
+## 6. Fields and tags
+
+| Field | Control | Written to |
+| --- | --- | --- |
+| Date taken | date and time picker | `DateTimeOriginal`, `CreateDate`, `XMP:DateTimeOriginal` |
+| Timezone | offset dropdown | `OffsetTimeOriginal`, `OffsetTimeDigitized` |
+| Location | map pin, search, lat / long fields | `GPSLatitude`, `GPSLongitude` and their `Ref` tags |
+| Altitude | number, metres | `GPSAltitude`, `GPSAltitudeRef` |
+| Title | text | `XMP-dc:Title` |
+| Description | text | `MWG:Description` |
+| Keywords | chips | `MWG:Keywords` |
+| Author | text | `MWG:Creator` |
+| Copyright | text | `MWG:Copyright` |
+| Camera make | text | `Make` |
+| Camera model | text | `Model` |
+| Lens | text | `LensModel` |
+
+> [!Note]
+> The `MWG` tags are exiftool's own way to keep the EXIF, IPTC and XMP copies of one fact in step. We let exiftool do that and do not write the three copies ourselves.
+
+Rules:
+
+1. **File modified** is read-only. It comes from the browser, a browser upload does not carry Finder's created date.
+2. **`ModifyDate`** in the file is left alone.
+3. **Strip location** removes the whole GPS group and the XMP GPS tags.
+4. **Strip all** removes everything except the color profile and the orientation, so the picture looks the same afterwards.
+5. **RAW files**: strip all is switched off, because camera maker notes are needed to develop the file. `can_strip_all` is `false`.
+6. **Not writable**: when exiftool cannot write a format, `writable` is `false`, the fields are shown read-only and the screen says so in one line.
+
+---
+
+## 7. Formats
+
+| Group | Types | Preview from |
+| --- | --- | --- |
+| Common | JPEG, PNG, WebP, TIFF | Pillow |
+| iPhone | HEIC, HEIF | pillow-heif |
+| RAW | DNG, CR2, CR3, NEF, ARW, RAF, ORF, RW2 | the JPEG preview embedded in the file, taken out by exiftool |
+
+The file type is decided by exiftool's `FileType`, never by the file name. A type outside this table is refused with a clear sentence.
+
+If a RAW file has no embedded preview, the preview area shows a neutral placeholder and editing still works.
+
+---
+
+## 8. Screen
+
+The look is the **CAN design language** in its dark **terminal** theme: mono type, greyscale windows titled `~/path/` on a dotted desk, one accent color, lowercase labels. The user's image is the only colorful thing.
+
+> [!Note]
+> Two things differ from CAN's own rules. Type is one step larger than CAN's sizes, because this is a form that is read and typed in. And we use no em dash in the wordmark and no middle dot in hints.
+
+One page, two columns, stacked on a narrow window.
+
+1. **Top bar**: wordmark `IMAGE-METADATA-EDITOR`, then `~/<file name>`. At the end: `open image`, `reset`, `download edited copy`, the status dot.
+2. **Empty state**: one drop zone on the desk, "drop an image here or choose a file", the list of formats below it.
+3. **Left**: the image on the dotted desk. It stays in view while the right column scrolls.
+4. **Right**: one window per group, in this order: `~/when/`, `~/where/`, `~/description/`, `~/credit/`, `~/camera/`, `~/more-info/` (read-only, minimised at start), `~/remove/`. Every window can be minimised.
+5. **Status line**: type, size, dimensions, then the change count, separated by ` | `.
+
+Changes:
+
+1. A changed field gets the accent caret before its label, and the label turns brighter.
+2. The status dot is accent when nothing is pending and warn when there are changes not yet downloaded. The status line says the same in words.
+3. `download edited copy` is off until something changed.
+4. The remove buttons turn to the danger color on hover only.
+
+`~/where/` window:
+
+1. Search box with a search button, results as a short list.
+2. Map, click or drag the pin to set the place. The pin is a small accent dot.
+3. Lat and long fields under the map, in step with the pin in both directions.
+4. Place name in the window bar, from the reverse lookup.
+5. A file without location shows the map zoomed out with "no location in this file".
+
+The map uses OpenStreetMap's own tiles with a CSS filter on the tile layer to make them dark. CARTO's dark tiles were tried and now ask for an API key.
+
+Every screen text is checked against one question: does it help the person editing the photo. Paths, exiftool output and tag names stay in the server log.
+
+---
+
+## 9. Security
+
+1. **No shell**: exiftool is started with an argument list. Each value is one argument of the form `-TAG=value`.
+2. **No user file names on disk**: the upload is stored as `original.<ext>` in a folder named by a random id. The real name is only used, cleaned, in the download header.
+3. **Ids**: 32 hex characters, checked by pattern before any path is built.
+4. **Limits**: upload size `200` MB by default, exiftool and preview calls stop after `30` s.
+5. **Validation**: dates, offsets, latitude `-90..90`, longitude `-180..180`, text length caps, all in typed request models.
+6. **Cleanup**: an upload folder is deleted `30` minutes after its last use, and all of them at startup.
+7. **Bind**: `127.0.0.1` by default.
+8. **Password**: HTTP Basic Auth when `IME_PASSWORD` is set. The server refuses to start on a non-loopback address without it.
+9. **Headers**: a Content Security Policy that allows only our own files, the two CDNs and the map tiles.
+
+Settings, all optional environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `IME_HOST` | `127.0.0.1` | address to listen on |
+| `IME_PORT` | `8017` | port |
+| `IME_PASSWORD` | not set | turns on Basic Auth |
+| `IME_MAX_UPLOAD_MB` | `200` | upload limit |
+| `IME_TTL_MINUTES` | `30` | life of an upload |
+| `IME_EXIFTOOL` | `exiftool` | path to the binary |
+
+---
+
+## 10. Tests
+
+1. **Fixtures** are made in the test run with Pillow: JPEG, PNG, WebP, TIFF, HEIC. No image files in the repo.
+2. **Round trip** per format: upload, apply every field, read the download back with exiftool, compare.
+3. **Strip** tests: location only, all, and that the color profile and orientation survive.
+4. **Refusals**: wrong type, too large, bad id, bad coordinates, text file renamed to `.jpg`.
+5. **Pixels untouched**: the image data hash of the download equals the upload's.
+6. **RAW**: tested by hand with real camera files, listed in `LOG.md` with the result per type.
+7. **Browser check**: the page is opened and walked through once per build step.
+
+---
+
+## 11. Build steps
+
+1. Project skeleton, uv env, git.
+2. `store.py` and `exif.py` with tests.
+3. `preview.py` with tests.
+4. Routes in `main.py`, `geocode.py`, security rules, tests.
+5. Frontend.
+6. Dockerfile and README.
+7. Full test run, RAW check by hand, cleanup.
