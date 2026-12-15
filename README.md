@@ -8,7 +8,7 @@ A small web tool to see and change what a photo says about itself: when it was t
 ![uv](https://img.shields.io/badge/env-uv-DE5FE9)
 ![License](https://img.shields.io/badge/license-LGPL--2.1-blue)
 
-![The editor with an image loaded: preview on the left, windows for when, where, description, credit and camera on the right](assets/app_screenshot.png)
+https://github.com/user-attachments/assets/9a51800f-6474-46b0-b5ee-97597f8511a4
 
 ---
 
