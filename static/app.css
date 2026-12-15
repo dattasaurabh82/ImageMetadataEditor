@@ -28,6 +28,10 @@ body {
 }
 
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  background: var(--can-desk);
   display: flex;
   flex-wrap: wrap;
   height: auto;
@@ -69,6 +73,10 @@ body {
 }
 
 .statusbar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1100;
+  background: var(--can-desk);
   font-variant-numeric: tabular-nums;
 }
 
@@ -80,7 +88,7 @@ body {
 
 .stage {
   position: sticky;
-  top: 0;
+  top: var(--can-size-topbar);
   display: grid;
   place-items: center;
   min-height: calc(100vh - var(--can-size-topbar) - var(--can-size-statusbar) - var(--can-space-4));

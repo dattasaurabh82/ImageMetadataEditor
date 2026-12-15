@@ -85,7 +85,8 @@ def search(query: str) -> list[dict]:
             }
         except (KeyError, TypeError, ValueError):
             continue
-        places.append(place)
+        if all(place["name"] != seen["name"] for seen in places):
+            places.append(place)
     return places[:5]
 
 

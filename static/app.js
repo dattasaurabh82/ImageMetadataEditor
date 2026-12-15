@@ -104,6 +104,7 @@ const inputs = {
 };
 
 const state = {
+  savedKey: null,
   image: null, // the upload answer
   initial: null, // the form as the server filled it
   keywords: [],
@@ -181,9 +182,19 @@ function formatModified(value) {
   return asText(value).replace("T", " ").slice(0, 16);
 }
 
-function changeWords(count) {
+function changeWords(count, saved) {
   if (count === 0) return "no changes";
-  return count === 1 ? "1 change, not downloaded" : count + " changes, not downloaded";
+  const words = count === 1 ? "1 change" : count + " changes";
+  return saved ? words : words + ", not downloaded";
+}
+
+// Key of the pending changes, to know if this exact set was already downloaded.
+function pendingKey() {
+  try {
+    return state.image.id + JSON.stringify(buildPayload());
+  } catch {
+    return "";
+  }
 }
 
 // ===== Form: fill, read, compare =====
@@ -312,8 +323,9 @@ function refresh() {
   for (const row of Object.keys(ROWS)) $(row).classList.toggle("is-changed", rows.includes(row));
 
   const count = pendingCount(rows);
-  const words = changeWords(count);
-  el.dot.classList.toggle("is-warn", count > 0);
+  const saved = count > 0 && state.savedKey !== null && state.savedKey === pendingKey();
+  const words = changeWords(count, saved);
+  el.dot.classList.toggle("is-warn", count > 0 && !saved);
   el.dot.setAttribute("aria-label", words);
   el.download.disabled = !state.image || count === 0 || state.busy;
   el.reset.disabled = !state.image || state.busy;
@@ -743,7 +755,10 @@ async function downloadCopy() {
   }
   state.busy = false;
   if (failure) say(failure.message || GENERIC_ERROR, true);
-  else say("downloaded " + name);
+  else {
+    state.savedKey = pendingKey();
+    say("downloaded " + name);
+  }
 }
 
 // ===== Windows =====

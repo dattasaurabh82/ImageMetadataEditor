@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import exif  # noqa: E402
 import main  # noqa: E402  (also registers the HEIF opener through preview.py)
+import store  # noqa: E402
 
 # exiftool file type to (Pillow format name, upload file name).
 FORMATS = {
@@ -63,8 +64,10 @@ def upload(client: TestClient, data: bytes, name: str = "photo.jpg", last_modifi
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path_factory):
+    """A test client with its own upload folder, so a running server is not disturbed."""
     monkeypatch.setattr(main, "PASSWORD", "")
+    monkeypatch.setattr(store, "ROOT", tmp_path_factory.mktemp("uploads") / "image-metadata-editor")
     with TestClient(main.app) as test_client:
         yield test_client
 

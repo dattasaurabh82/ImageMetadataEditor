@@ -39,6 +39,11 @@ TEXT_TAGS = {
     "offset": ["OffsetTimeOriginal", "OffsetTimeDigitized"],
 }
 DATE_TAGS = ["DateTimeOriginal", "CreateDate", "XMP:DateTimeOriginal"]
+TIFF_IFD0_TAGS = [
+    "ImageDescription", "Make", "Model", "Software", "ModifyDate", "Artist", "Copyright",
+    "HostComputer", "DocumentName", "PageName", "ProcessingSoftware", "Rating", "RatingPercent",
+    "XPTitle", "XPComment", "XPAuthor", "XPKeywords", "XPSubject",
+]
 
 
 class ExifError(Exception):
@@ -205,12 +210,15 @@ def read(path: Path, last_modified_ms: int | None = None) -> tuple[dict, dict]:
     return fields, info
 
 
-def _strip_args(strip: str | None) -> list[str]:
+def _strip_args(strip: str | None, file_type: str) -> list[str]:
     """Arguments for the remove actions (spec section 6, rules 3 and 4)."""
     if strip == "location":
         return ["-GPS:all=", "-XMP-exif:GPS*="]
     if strip == "all":
-        return ["-all=", "-tagsFromFile", "@", "-ICC_Profile", "-ColorSpaceTags", "-Orientation"]
+        # In a TIFF the first directory also holds the picture, so exiftool keeps it on -all=.
+        # There we remove the personal tags in it by name.
+        extra = [f"-IFD0:{tag}=" for tag in TIFF_IFD0_TAGS] if file_type == "TIFF" else []
+        return ["-all=", *extra, "-tagsFromFile", "@", "-ICC_Profile", "-ColorSpaceTags", "-Orientation"]
     return []
 
 
@@ -245,7 +253,7 @@ def apply(original: Path, copy: Path, changes: dict, strip: str | None, file_typ
     if strip == "all" and file_type in RAW_TYPES:
         raise ExifError("strip all is refused for RAW files")
     shutil.copyfile(original, copy)
-    args = _strip_args(strip) + _field_args(changes)
+    args = _strip_args(strip, file_type) + _field_args(changes)
     if not args:
         return
     result = _run(["-use", "MWG", "-m", "-overwrite_original", *args, str(copy)])
