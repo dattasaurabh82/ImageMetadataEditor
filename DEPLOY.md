@@ -5,7 +5,7 @@ How we put the tool on a small Linux server as a public website: its own user, i
 This guide is written for any Ubuntu server. It names no address and no account. Where a value is ours to choose, it stands in angle brackets, like `<repo-url>`.
 
 > [!IMPORTANT]
-> Parts 1 to 4 are done and checked on a real server on `2026-12-15`. Part 5 is planned and not written yet. We add it only after it has run, so that nothing in here is a guess.
+> All five parts are done and checked on a real server on `2026-12-15`. Every command in here has run, and the output shown is what we saw.
 
 ---
 
@@ -270,11 +270,135 @@ journalctl -u image-metadata-editor -n 50
 
 ## Part 5: HTTPS and the open door
 
-Not written yet. What it will hold:
+**Caddy** stands in front of the tool. It holds the certificate, speaks HTTPS to the visitor and passes each request on to `127.0.0.1:8017`. The config is [`deploy/Caddyfile`](deploy/Caddyfile).
 
-- [ ] Caddy in front, with the config in [`deploy/Caddyfile`](deploy/Caddyfile) and a certificate. With a domain that is the usual Let's Encrypt certificate. Without a domain, Let's Encrypt can issue one for the bare IP address, valid about six days and renewed by Caddy itself.
-- [ ] The firewall: open 80 and 443, nothing else.
-- [ ] The checks from outside: valid certificate, `http` redirects to `https`, the tool's own port is closed.
+The certificate comes from Let's Encrypt. With a domain it is the usual one. Without a domain it also works: Let's Encrypt issues a certificate for the bare IP address, valid about six days, and Caddy renews it by itself.
+
+> [!IMPORTANT]
+> Ubuntu's own Caddy package was too old for this when we looked (2.6). We install Caddy from its official package source and ran this part with `v2.11.9`.
+
+1. **Install** Caddy from its own package source.
+
+```bash
+sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https curl gnupg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
+curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
+sudo apt update
+sudo apt install -y caddy
+caddy version
+```
+
+```text
+v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
+```
+
+After the install Caddy already runs, with a welcome page on port 80. Nobody sees it while the firewall is closed.
+
+2. **Put** our config in place, with the server's address written in. `<server-address>` is the domain, or the public IP address when there is no domain.
+
+```bash
+sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+```
+
+3. **Check** the config, as the `caddy` user.
+
+```bash
+sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+```
+
+```text
+Valid configuration
+```
+
+> [!WARNING]
+> Run the check with `-u caddy`. Run as root, it creates the log file as root, and the Caddy service can then not write to it.
+
+4. **Open** the firewall for 80 and 443, nothing else.
+
+```bash
+sudo ufw allow 80,443/tcp
+```
+
+If the hosting provider has its own firewall in front of the server, 80 and 443 must be open there too.
+
+5. **Load** the config. This is the moment the site becomes reachable.
+
+```bash
+sudo systemctl reload caddy
+```
+
+6. **Look** at Caddy's log. Within a minute it should say that it got a certificate.
+
+```bash
+sudo journalctl -u caddy -n 30 --no-pager
+```
+
+### The checks from outside
+
+Run these from another computer, not from the server.
+
+1. **The page** answers over HTTPS, and the certificate is accepted.
+
+```bash
+curl -s -o /dev/null -w "%{http_code} verify=%{ssl_verify_result}\n" https://<server-address>/
+```
+
+```text
+200 verify=0
+```
+
+2. **The certificate** is from Let's Encrypt and names the address.
+
+```bash
+echo | openssl s_client -connect <server-address>:443 2>/dev/null | openssl x509 -noout -issuer -dates
+```
+
+```text
+issuer= /C=US/O=Let's Encrypt/CN=YE1
+notBefore=Dec 15 13:03:16 2026 GMT
+notAfter=Dec 22 05:03:15 2026 GMT
+```
+
+3. **Plain http** is sent on to https.
+
+```bash
+curl -s -o /dev/null -w "%{http_code} -> %{redirect_url}\n" http://<server-address>/
+```
+
+```text
+308 -> https://<server-address>/
+```
+
+4. **The tool's own port** is closed from outside. This one must time out.
+
+```bash
+curl -s -o /dev/null -w "%{http_code}\n" --max-time 6 http://<server-address>:8017/api/health
+```
+
+```text
+000
+```
+
+5. **The tool** answers through Caddy.
+
+```bash
+curl -s https://<server-address>/api/health
+```
+
+```text
+{"ok":true,"exiftool":"13.50"}
+```
+
+What we also tried from outside, on `2026-12-15`:
+
+- **A full round**: a JPEG uploaded, preview fetched, date, place, title and keywords written, the download read back with exiftool. All correct.
+- **Load**: four uploads of 23 MB at the same time. All four answered 200, in 16 to 19 seconds.
+- **The limit per visitor**: 18 quick place searches. The first 15 were taken, the rest got `429` with `Retry-After`. A forged `X-Forwarded-For` header did not reset the count, so the tool sees the visitor's real address through Caddy.
+- **The security headers** arrive: `Strict-Transport-Security`, the content security policy, `X-Frame-Options: DENY`.
+- **The other site** on the same server kept running.
+
+> [!NOTE]
+> With a short-lived certificate, a Caddy that is stopped for more than a few days comes back with an expired certificate. It fetches a new one at start, as long as ports 80 and 443 are open.
 
 ---
 
@@ -294,13 +418,24 @@ Then restart the service, so it runs the new code:
 sudo systemctl restart image-metadata-editor
 ```
 
+> [!TIP]
+> If [`deploy/Caddyfile`](deploy/Caddyfile) changed, repeat steps 2, 3 and 5 of [Part 5](#part-5-https-and-the-open-door). If only pages under `static/` changed, no restart is needed.
+
 ---
 
 ## Undo
 
-For the parts done so far:
+To close the door again and keep everything else:
 
 ```bash
+sudo ufw delete allow 80,443/tcp
+```
+
+To take all of it away:
+
+```bash
+sudo ufw delete allow 80,443/tcp
+sudo apt remove -y caddy
 sudo systemctl disable --now image-metadata-editor
 sudo rm /etc/systemd/system/image-metadata-editor.service
 sudo systemctl daemon-reload
@@ -316,5 +451,5 @@ sudo rm -rf /opt/image-metadata-editor
 
 ## Open items
 
-- [ ] Part 5: Caddy and the firewall.
+- [ ] Watch the first renewal of a short-lived certificate (after about four days) in `journalctl -u caddy`.
 - [ ] Have the imprint and privacy page ([`static/legal.html`](static/legal.html)) read by someone who knows the law, before the site is announced.
