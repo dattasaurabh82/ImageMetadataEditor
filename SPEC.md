@@ -170,6 +170,12 @@ Answers `{"name": "Pankow, Berlin, Germany"}` for the label under the map.
 
 Answers `{"ok": true, "exiftool": "13.68"}`.
 
+Status codes: `400` for a malformed id, `404` for an unknown or expired id, `413` for a file over the limit, `415` for a type we do not support, `422` for a bad value, `502` when the place search cannot be reached.
+
+`format` is exiftool's file type, with one exception: a WebP is always `"WEBP"`. The download keeps the user's file ending, unless the real type differs from it.
+
+When a password is set, every route asks for it, `/api/health` included.
+
 ---
 
 ## 6. Fields and tags
@@ -201,6 +207,12 @@ Rules:
 5. **RAW files**: strip all is switched off, because camera maker notes are needed to develop the file. `can_strip_all` is `false`.
 6. **Not writable**: when exiftool cannot write a format, `writable` is `false`, the fields are shown read-only and the screen says so in one line.
 
+7. **TIFF and strip all**: exiftool keeps the first directory of a TIFF, because it holds the picture. There we remove a fixed list of personal tags by name. An unusual tag outside that list can survive.
+8. **Strip all also keeps the color space tags**, so a file that names its color space without a profile looks the same afterwards.
+9. **Date taken** also lands in `XMP-photoshop:DateCreated` and `XMP-xmp:CreateDate`. That is exiftool's MWG behavior and keeps the copies in step.
+10. **Empty text removes the tag.** An empty string or an empty keyword list reads back as `null`.
+11. **Changing the location** leaves the old GPS time and direction tags in the file. Strip location removes them.
+
 ---
 
 ## 7. Formats
@@ -231,12 +243,13 @@ One page, two columns, stacked on a narrow window.
 3. **Left**: the image on the dotted desk. It stays in view while the right column scrolls.
 4. **Right**: one window per group, in this order: `~/when/`, `~/where/`, `~/description/`, `~/credit/`, `~/camera/`, `~/more-info/` (read-only, minimised at start), `~/remove/`. Every window can be minimised.
 5. **Status line**: type, size, dimensions, then the change count, separated by ` | `.
+6. The top bar and the status line stay in view while the page scrolls.
 
 Changes:
 
 1. A changed field gets the accent caret before its label, and the label turns brighter.
 2. The status dot is accent when nothing is pending and warn when there are changes not yet downloaded. The status line says the same in words.
-3. `download edited copy` is off until something changed.
+3. `download edited copy` is off until something changed. After a download the status line says `downloaded <file name>`, the change count drops its "not downloaded", and the dot goes back to accent until the next edit.
 4. The remove buttons turn to the danger color on hover only.
 
 `~/where/` window:
@@ -260,7 +273,7 @@ Every screen text is checked against one question: does it help the person editi
 3. **Ids**: 32 hex characters, checked by pattern before any path is built.
 4. **Limits**: upload size `200` MB by default, exiftool and preview calls stop after `30` s.
 5. **Validation**: dates, offsets, latitude `-90..90`, longitude `-180..180`, text length caps, all in typed request models.
-6. **Cleanup**: an upload folder is deleted `30` minutes after its last use, and all of them at startup.
+6. **Cleanup**: an upload folder is deleted `30` minutes after its last use, and all of them at startup. Two servers on one machine share that folder, so starting the second one clears the first one's uploads.
 7. **Bind**: `127.0.0.1` by default.
 8. **Password**: HTTP Basic Auth when `IME_PASSWORD` is set. The server refuses to start on a non-loopback address without it.
 9. **Headers**: a Content Security Policy that allows only our own files, the two CDNs and the map tiles.
