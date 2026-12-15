@@ -1,7 +1,6 @@
 # Caddy config for the Image Metadata Editor.
 # Install: see DEPLOY.md, part 5. Replace SITE_ADDRESS with the domain or the IP address of the server.
 # After editing this file, copy it again and run: sudo systemctl reload caddy
-
 {
 	servers {
 		timeouts {
