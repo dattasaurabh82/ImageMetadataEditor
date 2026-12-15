@@ -333,6 +333,7 @@ ImageMetadataEditor/
 ├── mock/              the first UI mock, kept as a reference
 ├── assets/            pictures for this README
 ├── SPEC.md
+├── DEPLOY.md          how we put it on a server
 ├── pyproject.toml
 ├── uv.lock
 └── LICENSE
@@ -347,6 +348,7 @@ ImageMetadataEditor/
 - **To change the look**: [`static/app.css`](static/app.css) and the icon names at the top of [`static/app.js`](static/app.js). The first sketch is in [`mock/index.html`](mock/index.html).
 - **To change which tags are written**: the tag lists at the top of [`exif.py`](exif.py), and the fields table in [SPEC.md](SPEC.md#6-fields-and-tags).
 - **To check the API**: [SPEC.md, section 5](SPEC.md#5-api).
+- **To put it on a server**: [DEPLOY.md](DEPLOY.md).
 
 ---
 
@@ -363,7 +365,16 @@ ImageMetadataEditor/
 
 ## Hosting
 
-Not built yet. The tool is made so that it can move to a small Linux server later: one process, one port, exiftool as the only system package, no database. Where it will run and how the login will work is the next decision.
+The tool is on its way to a small Linux server, as a public website without a login.
+
+How we set it up is in [DEPLOY.md](DEPLOY.md): its own user, its own folder under `/opt`, HTTPS in front. The guide is written for any Ubuntu server.
+
+What is decided:
+
+- **No Docker on a small box.** One process as a systemd service is enough.
+- **The tool listens on `127.0.0.1` only.** Caddy stands in front and does HTTPS.
+- **It runs as its own user** without login or sudo, because it opens image files from strangers.
+- **People may wait.** Heavy work is done one job at a time.
 
 ---
 

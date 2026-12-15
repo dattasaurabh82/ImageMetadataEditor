@@ -1,0 +1,13 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Local only
+.DS_Store
+.env
+tmp/
+samples/*
+CONTEXT.md
+LOG.md
