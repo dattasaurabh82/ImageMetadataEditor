@@ -56,6 +56,11 @@ const PLACE_LOOKUP_DELAY_MS = 500;
 const SUGGEST_DELAY_MS = 350;
 const SUGGEST_MIN_LETTERS = 3;
 const GENERIC_ERROR = "something went wrong, try again";
+const READING_TEXT = "reading image";
+const WRITING_TEXT = "writing the copy";
+const WAITING_TEXT = "waiting in line, others are ahead";
+const BUSY_URL = "/api/busy";
+const BUSY_POLL_MS = 1500;
 
 const $ = (id) => document.getElementById(id);
 
@@ -349,12 +354,47 @@ function edited() {
   syncScreen();
 }
 
+// ===== Waiting in line: asks the server while an upload or a download is pending =====
+
+let queueTimer = 0;
+let queueTurn = 0;
+
+// How many jobs wait in line. Any failure counts as nobody waiting.
+async function waitingCount() {
+  try {
+    const data = await requestJson(BUSY_URL);
+    return data && typeof data.waiting === "number" ? data.waiting : 0;
+  } catch {
+    return 0;
+  }
+}
+
+async function askQueue(normalText, turn) {
+  const waiting = await waitingCount();
+  if (turn !== queueTurn) return;
+  say(waiting > 0 ? WAITING_TEXT : normalText);
+  queueTimer = setTimeout(() => askQueue(normalText, turn), BUSY_POLL_MS);
+}
+
+function watchQueue(normalText) {
+  stopWatchingQueue();
+  const turn = queueTurn;
+  queueTimer = setTimeout(() => askQueue(normalText, turn), BUSY_POLL_MS);
+}
+
+// An answer that comes back after this is dropped, it belongs to an older turn.
+function stopWatchingQueue() {
+  clearTimeout(queueTimer);
+  queueTurn += 1;
+}
+
 // ===== Upload and first fill =====
 
 async function openFile(file) {
   if (!file || state.busy) return;
   state.busy = true;
-  say("reading image");
+  say(READING_TEXT);
+  watchQueue(READING_TEXT);
   const body = new FormData();
   body.append("file", file);
   body.append("last_modified", String(file.lastModified));
@@ -365,6 +405,7 @@ async function openFile(file) {
   } catch (error) {
     failure = error;
   }
+  stopWatchingQueue();
   state.busy = false;
   if (failure) say(failure.message, true);
   else showImage(image);
@@ -771,7 +812,8 @@ async function downloadCopy() {
     return;
   }
   state.busy = true;
-  say("writing the copy");
+  say(WRITING_TEXT);
+  watchQueue(WRITING_TEXT);
   let name = "";
   let failure = null;
   try {
@@ -785,6 +827,7 @@ async function downloadCopy() {
   } catch (error) {
     failure = error;
   }
+  stopWatchingQueue();
   state.busy = false;
   if (failure) say(failure.message || GENERIC_ERROR, true);
   else {
