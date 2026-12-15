@@ -355,8 +355,10 @@ ImageMetadataEditor/
 │   ├── index.html
 │   ├── app.css
 │   ├── app.js
+│   ├── legal.html     imprint and privacy note
 │   ├── can/           the CAN design language css
 │   └── vendor/        our copies of Leaflet, Font Awesome, the font
+├── deploy/            files that go onto the server
 ├── tests/
 ├── mock/              the first UI mock, kept as a reference
 ├── assets/            pictures for this README
@@ -403,6 +405,7 @@ What is decided:
 - **The tool listens on `127.0.0.1` only.** Caddy stands in front and does HTTPS.
 - **It runs as its own user** without login or sudo, because it opens image files from strangers.
 - **People may wait.** Heavy work is done one job at a time.
+- **An imprint and a privacy note** are part of the page ([`static/legal.html`](static/legal.html)), linked from the status line. They name who runs the site and say what happens to an uploaded image.
 
 ---
 

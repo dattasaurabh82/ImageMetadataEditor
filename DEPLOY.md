@@ -5,7 +5,7 @@ How we put the tool on a small Linux server as a public website: its own user, i
 This guide is written for any Ubuntu server. It names no address and no account. Where a value is ours to choose, it stands in angle brackets, like `<repo-url>`.
 
 > [!IMPORTANT]
-> Parts 1 to 3 are done and checked on a real server on `2026-12-15`. Parts 4 and 5 are planned and not written yet. We add them only after they have run, so that nothing in here is a guess.
+> Parts 1 to 4 are done and checked on a real server on `2026-12-15`. Part 5 is planned and not written yet. We add it only after it has run, so that nothing in here is a guess.
 
 ---
 
@@ -194,12 +194,77 @@ uv sync --frozen --no-dev
 
 ## Part 4: run it as a service
 
-Not written yet. What it will hold:
+The service file is [`deploy/image-metadata-editor.service`](deploy/image-metadata-editor.service). It does three things:
 
-- [ ] A systemd service that starts the tool as `ime` on `127.0.0.1:8017`.
-- [ ] A sandbox: read-only system, private temp folder, no new privileges, caps on memory and CPU.
-- [ ] The settings for a public site: upload cap, queue, limits per visitor.
-- [ ] A check that it answers on the server and is not reachable from outside.
+- **Runs the tool as `ime`** on `127.0.0.1:8017`, and starts it again if it stops.
+- **Sets the public-site settings**: one heavy job at a time, ten may wait, uploads up to 75 MB, uploads kept 30 minutes.
+- **Locks it in a sandbox**: the whole system is read-only for it, it sees no home folders and no devices, it cannot gain privileges, and memory and CPU are capped.
+
+> [!NOTE]
+> Uploads are written to `/var/cache/image-metadata-editor`, which systemd creates for the service. We do not use `/tmp`: on many servers `/tmp` lives in memory, and uploads would eat the RAM.
+
+1. **Copy** the service file into place.
+
+```bash
+sudo cp /opt/image-metadata-editor/deploy/image-metadata-editor.service /etc/systemd/system/
+```
+
+2. **Tell** systemd about it.
+
+```bash
+sudo systemctl daemon-reload
+```
+
+3. **Start** it, now and at every boot.
+
+```bash
+sudo systemctl enable --now image-metadata-editor
+```
+
+4. **Check** that it runs and answers.
+
+```bash
+systemctl is-active image-metadata-editor
+curl -s 127.0.0.1:8017/api/health
+```
+
+```text
+active
+{"ok":true,"exiftool":"13.50"}
+```
+
+5. **Check** that it listens on this machine only.
+
+```bash
+ss -tln | grep 8017
+```
+
+```text
+LISTEN 0      2048       127.0.0.1:8017 0.0.0.0:*
+```
+
+The address must start with `127.0.0.1`. If it shows `0.0.0.0:8017`, the tool is open to the network without HTTPS: stop it and check `IME_HOST` in the service file.
+
+6. **Ask** systemd how tight the sandbox is.
+
+```bash
+systemd-analyze security image-metadata-editor | tail -1
+```
+
+```text
+→ Overall exposure level for image-metadata-editor.service: 1.7 OK :-)
+```
+
+What we also tried on the server, through the running service: a JPEG and a HEIC uploaded with `curl`, preview made, date, place, title and keywords written, the download read back with exiftool. All correct. Memory at rest: about 50 MB.
+
+To see what the service is doing:
+
+```bash
+journalctl -u image-metadata-editor -n 50
+```
+
+> [!TIP]
+> After changing the service file in the repo, repeat steps 1 and 2 and then run `sudo systemctl restart image-metadata-editor`.
 
 ---
 
@@ -207,7 +272,7 @@ Not written yet. What it will hold:
 
 Not written yet. What it will hold:
 
-- [ ] Caddy in front, with a certificate. With a domain that is the usual Let's Encrypt certificate. Without a domain, Let's Encrypt can issue one for the bare IP address, valid about six days and renewed by Caddy itself.
+- [ ] Caddy in front, with the config in [`deploy/Caddyfile`](deploy/Caddyfile) and a certificate. With a domain that is the usual Let's Encrypt certificate. Without a domain, Let's Encrypt can issue one for the bare IP address, valid about six days and renewed by Caddy itself.
 - [ ] The firewall: open 80 and 443, nothing else.
 - [ ] The checks from outside: valid certificate, `http` redirects to `https`, the tool's own port is closed.
 
@@ -223,7 +288,11 @@ git pull
 uv sync --frozen --no-dev
 ```
 
-Once [Part 4](#part-4-run-it-as-a-service) exists, a restart of the service comes after these three.
+Then restart the service, so it runs the new code:
+
+```bash
+sudo systemctl restart image-metadata-editor
+```
 
 ---
 
@@ -232,17 +301,20 @@ Once [Part 4](#part-4-run-it-as-a-service) exists, a restart of the service come
 For the parts done so far:
 
 ```bash
+sudo systemctl disable --now image-metadata-editor
+sudo rm /etc/systemd/system/image-metadata-editor.service
+sudo systemctl daemon-reload
+sudo rm -rf /var/cache/image-metadata-editor
 sudo userdel ime
 sudo rm -rf /opt/image-metadata-editor
 ```
 
 > [!WARNING]
-> The second command deletes the folder for good. A server has no trash.
+> The `rm -rf` commands delete folders for good. A server has no trash.
 
 ---
 
 ## Open items
 
-- [ ] Part 4: the service.
 - [ ] Part 5: Caddy and the firewall.
-- [ ] A privacy note and an imprint, if the site is announced to the public.
+- [ ] Have the imprint and privacy page ([`static/legal.html`](static/legal.html)) read by someone who knows the law, before the site is announced.
