@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-can-theme="terminal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Remove the location from a photo | EXIF Editor</title>
+<meta name="description" content="Remove the GPS location from a photo before you share it, online and for free. JPEG, HEIC, PNG, TIFF and WebP. No ads, no account.">
+<link rel="stylesheet" href="vendor/ibm-plex-mono/400.css">
+<link rel="stylesheet" href="can/can-tokens.css">
+<link rel="stylesheet" href="can/can-components.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="can">
+<div class="can-app app">
+
+  <header class="can-topbar topbar">
+    <a class="can-brand" href="./">IMAGE-METADATA-EDITOR</a>
+    <span class="can-brand-file brand-file">~/guides/remove-location</span>
+    <span class="can-topbar-end topbar-end">
+      <a class="can-btn is-primary" href="./">open the editor</a>
+    </span>
+  </header>
+
+  <main class="legal-page guide-page">
+
+    <section class="can-window">
+      <header class="can-window-bar"><span class="can-window-path">~/guides/remove-location/</span></header>
+      <div class="can-window-body">
+        <h1>Remove the location from a photo</h1>
+        <p>Phones write the place where a photo was taken into the file. Anyone who gets the file can read it. Remove it before you send or post the picture.</p>
+
+        <h2>how</h2>
+        <ol>
+          <li>Open the editor and drop your photo on it. The map shows where it was taken, if the file says so.</li>
+          <li>In the window <b>~/remove/</b>, press <b>remove location</b>. To clear everything else too, press <b>remove all metadata</b>.</li>
+          <li>Press <b>download edited copy</b> and share that copy. Your original stays as it is.</li>
+        </ol>
+
+        <h2>good to know</h2>
+        <ul>
+          <li>&quot;Remove all metadata&quot; is switched off for camera RAW files. On a TIFF it can leave a few unusual tags behind.</li>
+          <li>The picture itself is not changed. A place can still be recognised from what the photo shows.</li>
+        </ul>
+
+        <h2>about this tool</h2>
+        <ul>
+          <li>No ads, no account, no cookies.</li>
+          <li>Works with JPEG, PNG, HEIC, TIFF and WebP. Camera RAW files can be read, writing depends on the type.</li>
+          <li>Open source, built on ExifTool.</li>
+          <li>Your image goes to one server in Frankfurt and is deleted 30 minutes after you last used it.</li>
+        </ul>
+
+        <p class="guide-open"><a class="can-btn is-primary" href="./">open the editor</a></p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="can-statusbar statusbar">
+    <div class="status-items"><a href="change-photo-date.html">change the date</a><span class="can-pipe"></span><a href="add-photo-location.html">add a location</a><span class="can-pipe"></span><a href="edit-heic-metadata.html">edit a HEIC</a></div>
+    <span class="can-statusbar-end legal-links">
+      <a href="https://github.com/dattasaurabh82/ImageMetadataEditor" target="_blank" rel="noopener">github</a><span class="can-pipe"></span><a href="legal.html">impressum</a><span class="can-pipe"></span><a href="legal.html#datenschutz">datenschutz</a>
+    </span>
+  </footer>
+</div>
+</body>
+</html>

@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Image Metadata Editor</title>
+<title>EXIF Editor: change photo date, location and metadata online</title>
+<meta name="description" content="Free online EXIF editor. Change the date taken, location, title, author and camera fields of a photo, or remove them. JPEG, PNG, HEIC, TIFF, WebP and RAW. No ads, no account, open source.">
+<meta property="og:title" content="EXIF Editor: change photo date, location and metadata online">
+<meta property="og:description" content="Change or remove the metadata of a photo. No ads, no account, open source. Your image is deleted after 30 minutes.">
+<meta property="og:type" content="website">
 <link rel="stylesheet" href="vendor/ibm-plex-mono/400.css">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.min.css">
 <link rel="stylesheet" href="vendor/fontawesome/css/all.min.css">
@@ -34,6 +38,16 @@
       <div class="empty" id="empty">
         <button type="button" class="dropzone" id="dropzone">drop an image here or choose a file</button>
         <p class="formats">jpeg, png, webp, tiff, heic, raw</p>
+        <section class="intro" aria-labelledby="intro-title">
+          <h1 id="intro-title">Edit the metadata of a photo</h1>
+          <p>Change the date taken, the location, title, keywords, author, copyright and camera fields of an image, or remove them. You get an edited copy, the picture itself is not touched.</p>
+          <ul>
+            <li>No ads, no account, no cookies.</li>
+            <li>Open source, built on ExifTool.</li>
+            <li>Your image goes to one server in Frankfurt and is deleted 30 minutes after you last used it.</li>
+          </ul>
+          <p class="intro-links"><a href="change-photo-date.html">change the date of a photo</a><span class="can-pipe"></span><a href="remove-photo-location.html">remove the location</a><span class="can-pipe"></span><a href="add-photo-location.html">add a location</a><span class="can-pipe"></span><a href="edit-heic-metadata.html">edit a HEIC</a></p>
+        </section>
       </div>
       <img class="photo" id="photo" alt="" hidden>
       <div class="photo-missing" id="no-preview" hidden>no preview for this file</div>

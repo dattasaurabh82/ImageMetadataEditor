@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-can-theme="terminal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Add or change the location of a photo | EXIF Editor</title>
+<meta name="description" content="Add a GPS location to a photo or correct a wrong one: search for a place or set a pin on the map. JPEG, HEIC, PNG, TIFF and WebP. No ads, no account.">
+<link rel="stylesheet" href="vendor/ibm-plex-mono/400.css">
+<link rel="stylesheet" href="can/can-tokens.css">
+<link rel="stylesheet" href="can/can-components.css">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="can">
+<div class="can-app app">
+
+  <header class="can-topbar topbar">
+    <a class="can-brand" href="./">IMAGE-METADATA-EDITOR</a>
+    <span class="can-brand-file brand-file">~/guides/add-location</span>
+    <span class="can-topbar-end topbar-end">
+      <a class="can-btn is-primary" href="./">open the editor</a>
+    </span>
+  </header>
+
+  <main class="legal-page guide-page">
+
+    <section class="can-window">
+      <header class="can-window-bar"><span class="can-window-path">~/guides/add-location/</span></header>
+      <div class="can-window-body">
+        <h1>Add or change the location of a photo</h1>
+        <p>Photos from a camera without GPS, scans and screenshots carry no place. You can add one, or correct a place that is wrong, so the photo shows up on the map in your photo library.</p>
+
+        <h2>how</h2>
+        <ol>
+          <li>Open the editor and drop your photo on it.</li>
+          <li>In the window <b>~/where/</b>, search for a place or move the pin on the map. You can also type latitude, longitude and altitude.</li>
+          <li>Press <b>download edited copy</b>. Your original stays as it is.</li>
+        </ol>
+
+        <h2>good to know</h2>
+        <ul>
+          <li>When you change the place, the old GPS time and compass direction are cleared, because they belonged to the old place.</li>
+          <li>The place search and the map come from OpenStreetMap. When those services do not answer, the search finds nothing.</li>
+        </ul>
+
+        <h2>about this tool</h2>
+        <ul>
+          <li>No ads, no account, no cookies.</li>
+          <li>Works with JPEG, PNG, HEIC, TIFF and WebP. Camera RAW files can be read, writing depends on the type.</li>
+          <li>Open source, built on ExifTool.</li>
+          <li>Your image goes to one server in Frankfurt and is deleted 30 minutes after you last used it.</li>
+        </ul>
+
+        <p class="guide-open"><a class="can-btn is-primary" href="./">open the editor</a></p>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="can-statusbar statusbar">
+    <div class="status-items"><a href="change-photo-date.html">change the date</a><span class="can-pipe"></span><a href="remove-photo-location.html">remove the location</a><span class="can-pipe"></span><a href="edit-heic-metadata.html">edit a HEIC</a></div>
+    <span class="can-statusbar-end legal-links">
+      <a href="https://github.com/dattasaurabh82/ImageMetadataEditor" target="_blank" rel="noopener">github</a><span class="can-pipe"></span><a href="legal.html">impressum</a><span class="can-pipe"></span><a href="legal.html#datenschutz">datenschutz</a>
+    </span>
+  </footer>
+</div>
+</body>
+</html>

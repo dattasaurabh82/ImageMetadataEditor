@@ -512,6 +512,38 @@ def geocode_reverse(request: Request, lat: float, lon: float):
         raise ApiError(502, "The place search is not reachable right now.") from None
 
 
+# Pages a search engine should know. The legal page is left out on purpose.
+SITEMAP_PAGES = [
+    "",
+    "change-photo-date.html",
+    "remove-photo-location.html",
+    "add-photo-location.html",
+    "edit-heic-metadata.html",
+]
+
+
+def _site_root(request: Request) -> str:
+    """The address the visitor used, so the same code works on any host."""
+    scheme = "https" if limits.BEHIND_PROXY else request.url.scheme
+    host = request.headers.get("host") or request.url.netloc
+    host = host if re.fullmatch(r"[A-Za-z0-9.\-:\[\]]{1,255}", host) else request.url.netloc
+    return f"{scheme}://{host}/"
+
+
+@app.get("/robots.txt")
+def robots(request: Request):
+    lines = ["User-agent: *", "Allow: /", "Disallow: /api/", f"Sitemap: {_site_root(request)}sitemap.xml", ""]
+    return Response("\n".join(lines), media_type="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap(request: Request):
+    root = _site_root(request)
+    urls = "".join(f"<url><loc>{root}{page}</loc></url>" for page in SITEMAP_PAGES)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return Response(xml, media_type="application/xml")
+
+
 @app.get("/api/health")
 def health():
     found = exif.version()

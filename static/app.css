@@ -295,6 +295,67 @@ a.can-btn {
   text-align: center;
 }
 
+/* ===== Start page text, shown until an image is opened ===== */
+
+.intro {
+  margin-top: var(--can-space-8);
+  color: var(--can-chrome);
+}
+
+.intro h1,
+.guide-page h1 {
+  margin: 0 0 var(--can-space-4);
+  font-size: var(--can-font-size-lead);
+  font-weight: var(--can-font-weight-regular);
+  color: var(--can-text-hi);
+}
+
+.intro p,
+.intro ul {
+  margin: 0 0 var(--can-space-4);
+}
+
+.intro ul,
+.guide-page ol,
+.guide-page ul {
+  padding-left: 1.4em;
+}
+
+.intro li + li,
+.guide-page li + li {
+  margin-top: var(--can-space-2);
+}
+
+.intro a,
+.status-items a {
+  color: var(--can-text);
+  text-decoration: none;
+}
+
+.intro a:hover,
+.status-items a:hover {
+  color: var(--can-text-hi);
+}
+
+.intro-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+/* ===== Guide pages: one task each ===== */
+
+.guide-page p,
+.guide-page ol,
+.guide-page ul {
+  margin: var(--can-space-2) 0 0;
+}
+
+.guide-page .guide-open {
+  margin-top: var(--can-space-8);
+}
+
 /* ===== Column of windows ===== */
 
 .side {
