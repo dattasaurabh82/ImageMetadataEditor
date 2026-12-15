@@ -36,13 +36,15 @@ Out of scope:
 | Previews | Pillow plus pillow-heif | decodes JPEG, PNG, WebP, TIFF and HEIC on macOS and Linux alike |
 | Frontend | plain HTML, CSS, JS | no build step, three static files |
 | Map | Leaflet with OpenStreetMap tiles, darkened in CSS | free, no key, no second tile provider |
-| Place search | Nominatim, called by our server | free, no key |
+| Place search | Photon while typing, Nominatim on Enter, both called by our server | free, no key |
 | Icons | Font Awesome from a CDN | named in one place in `app.js` |
 | Look | CAN design language, terminal theme | `can-tokens.css` and `can-components.css` copied into `static/can/` |
 | Hosting | Dockerfile | same image runs on any Linux server |
 
 > [!Important]
-> Nominatim's usage policy forbids search-as-you-type from the browser. So the search runs only when the user presses Enter or the search button, goes through our server with a proper `User-Agent`, is limited to one request per second and is cached in memory.
+> Nominatim's usage policy forbids search-as-you-type. So suggestions while typing come from **Photon** (photon.komoot.io), which is built for that and uses the same OpenStreetMap data. Nominatim is used for the full search on Enter or the search button, and for the place name under the pin.
+
+Both services are free and need no key. Both are shared public servers with fair-use rules and no promise to be up, so we stay polite: every call goes through our server with a proper `User-Agent`, answers are cached in memory, Nominatim gets at most one request per second and Photon one per half second. Typing starts a lookup only after three letters and a short pause.
 
 Verified on the Mac on `2026-12-15`: exiftool `13.68`, uv `0.7.19`, git `2.56.1`.
 
@@ -162,6 +164,10 @@ Answers the edited file as a download named `<original name>_edited.<ext>`. Ever
 
 Answers up to five places: `[{"name": "...", "latitude": 0, "longitude": 0}]`.
 
+### `GET /api/suggest?q=`
+
+Places while the user types, same shape as `/api/geocode`. Text under three letters gives an empty list. If Photon cannot be reached the answer is an empty list too, typing never shows an error.
+
 ### `GET /api/reverse?lat=&lon=`
 
 Answers `{"name": "Pankow, Berlin, Germany"}` for the label under the map.
@@ -211,7 +217,7 @@ Rules:
 8. **Strip all also keeps the color space tags**, so a file that names its color space without a profile looks the same afterwards.
 9. **Date taken** also lands in `XMP-photoshop:DateCreated` and `XMP-xmp:CreateDate`. That is exiftool's MWG behavior and keeps the copies in step.
 10. **Empty text removes the tag.** An empty string or an empty keyword list reads back as `null`.
-11. **Changing the location** leaves the old GPS time and direction tags in the file. Strip location removes them.
+11. **Changing the location** also removes the facts that belonged to the old position: GPS time and date, compass direction, bearing, speed and position error.
 
 ---
 
@@ -254,7 +260,7 @@ Changes:
 
 `~/where/` window:
 
-1. Search box with a search button, results as a short list.
+1. Search box with a search button. Suggestions appear as a short list while typing, Enter or the button runs the full search.
 2. Map, click or drag the pin to set the place. The pin is a small accent dot.
 3. Lat and long fields under the map, in step with the pin in both directions.
 4. Place name in the window bar, from the reverse lookup.

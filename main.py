@@ -430,6 +430,18 @@ def geocode_search(q: str = ""):
         raise ApiError(502, "The place search is not reachable right now.") from None
 
 
+@app.get("/api/suggest")
+def geocode_suggest(q: str = ""):
+    """Places while typing. An unreachable service gives an empty list, typing must not show errors."""
+    query = q.strip()
+    if len(query) < 3 or len(query) > 200:
+        return []
+    try:
+        return geocode.suggest(query)
+    except geocode.GeocodeError:
+        return []
+
+
 @app.get("/api/reverse")
 def geocode_reverse(lat: float, lon: float):
     if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):

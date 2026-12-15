@@ -39,6 +39,11 @@ TEXT_TAGS = {
     "offset": ["OffsetTimeOriginal", "OffsetTimeDigitized"],
 }
 DATE_TAGS = ["DateTimeOriginal", "CreateDate", "XMP:DateTimeOriginal"]
+# Facts about the old position. They are removed when the location is changed.
+STALE_GPS_TAGS = [
+    "GPSTimeStamp", "GPSDateStamp", "GPSImgDirection", "GPSImgDirectionRef",
+    "GPSDestBearing", "GPSDestBearingRef", "GPSSpeed", "GPSSpeedRef", "GPSHPositioningError",
+]
 TIFF_IFD0_TAGS = [
     "ImageDescription", "Make", "Model", "Software", "ModifyDate", "Artist", "Copyright",
     "HostComputer", "DocumentName", "PageName", "ProcessingSoftware", "Rating", "RatingPercent",
@@ -245,6 +250,8 @@ def _field_args(changes: dict) -> list[str]:
             args += [f"-MWG:Keywords={word}" for word in value or []] or ["-MWG:Keywords="]
         elif name in TEXT_TAGS:
             args += [f"-{tag}={'' if value is None else value}" for tag in TEXT_TAGS[name]]
+    if "latitude" in changes or "longitude" in changes:
+        args += [f"-GPS:{tag}=" for tag in STALE_GPS_TAGS]
     return args
 
 

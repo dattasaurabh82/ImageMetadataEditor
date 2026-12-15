@@ -53,6 +53,8 @@ const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 const WORLD_VIEW = { center: [20, 0], zoom: 1 };
 const PLACE_ZOOM = 12;
 const PLACE_LOOKUP_DELAY_MS = 500;
+const SUGGEST_DELAY_MS = 350;
+const SUGGEST_MIN_LETTERS = 3;
 const GENERIC_ERROR = "something went wrong, try again";
 
 const $ = (id) => document.getElementById(id);
@@ -547,9 +549,39 @@ async function lookUpPlace(point) {
   if (pointKey(point) === pointKey(readPoint())) el.place.textContent = name;
 }
 
-// ===== Place search: only on Enter or the search button =====
+// ===== Place search: suggestions while typing, full search on Enter or the search button =====
+
+let suggestTimer = 0;
+let suggestTurn = 0;
+
+function suggestSoon() {
+  clearTimeout(suggestTimer);
+  suggestTurn += 1;
+  const turn = suggestTurn;
+  const query = el.query.value.trim();
+  if (query.length < SUGGEST_MIN_LETTERS || !isEditable()) {
+    closeResults();
+    return;
+  }
+  suggestTimer = setTimeout(() => suggestPlaces(query, turn), SUGGEST_DELAY_MS);
+}
+
+// Shows suggestions only if the user has not typed on since this request left.
+async function suggestPlaces(query, turn) {
+  let places = [];
+  try {
+    places = await requestJson("/api/suggest?q=" + encodeURIComponent(query));
+  } catch {
+    places = [];
+  }
+  if (turn !== suggestTurn) return;
+  if (Array.isArray(places) && places.length) showResults(places.slice(0, 5));
+  else closeResults();
+}
 
 async function searchPlace() {
+  clearTimeout(suggestTimer);
+  suggestTurn += 1;
   const query = el.query.value.trim();
   if (!query || !isEditable()) return;
   try {
@@ -850,6 +882,7 @@ function bindKeywords() {
 
 function bindSearch() {
   el.search.addEventListener("click", searchPlace);
+  el.query.addEventListener("input", suggestSoon);
   el.query.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();

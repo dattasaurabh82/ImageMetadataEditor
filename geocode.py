@@ -23,6 +23,12 @@ _cache: dict[str, object] = {}
 _lock = threading.Lock()
 _last_request = 0.0
 
+# Photon is built for search-as-you-type. Nominatim's policy forbids that use.
+PHOTON_URL = "https://photon.komoot.io/api"
+PHOTON_INTERVAL_SECONDS = 0.5
+_photon_lock = threading.Lock()
+_last_photon = 0.0
+
 
 class GeocodeError(Exception):
     """Nominatim could not be reached or gave no usable answer."""
@@ -88,6 +94,50 @@ def search(query: str) -> list[dict]:
         if all(place["name"] != seen["name"] for seen in places):
             places.append(place)
     return places[:5]
+
+
+def fetch_photon(params: dict) -> object:
+    """One request to Photon, the search-as-you-type service. Requests are spaced half a second apart."""
+    global _last_photon
+    url = f"{PHOTON_URL}?{urllib.parse.urlencode(params)}"
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with _photon_lock:
+        wait = PHOTON_INTERVAL_SECONDS - (time.monotonic() - _last_photon)
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS, context=_ssl_context()) as answer:
+                return json.loads(answer.read())
+        except (urllib.error.URLError, OSError, ValueError) as err:
+            log.warning("photon request failed: %s", err)
+            raise GeocodeError(str(err)) from err
+        finally:
+            _last_photon = time.monotonic()
+
+
+def suggest(query: str) -> list[dict]:
+    """Up to five places while the user is still typing."""
+    query = " ".join(query.split())
+    key = f"suggest:{query.lower()}"
+    if key in _cache:
+        return _cache[key]
+    data = fetch_photon({"q": query, "limit": 5, "lang": "en"})
+    places: list[dict] = []
+    for item in (data.get("features") if isinstance(data, dict) else None) or []:
+        try:
+            props = item["properties"]
+            longitude, latitude = item["geometry"]["coordinates"][:2]
+            parts = [props.get(part) for part in ("name", "city", "state", "country")]
+            name = ", ".join(dict.fromkeys(str(part) for part in parts if part))
+            place = {"name": name, "latitude": float(latitude), "longitude": float(longitude)}
+        except (KeyError, TypeError, ValueError, AttributeError):
+            continue
+        if name and all(name != seen["name"] for seen in places):
+            places.append(place)
+    if len(_cache) >= CACHE_SIZE:
+        _cache.pop(next(iter(_cache)))
+    _cache[key] = places
+    return places
 
 
 def _short_name(data: dict) -> str:
