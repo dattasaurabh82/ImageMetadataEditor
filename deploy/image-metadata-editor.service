@@ -1,0 +1,70 @@
+# systemd service for the Image Metadata Editor.
+# Install: see DEPLOY.md, part 4. After editing this file, copy it again and restart the service.
+
+[Unit]
+Description=Image Metadata Editor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# --- Who runs it, and what ---
+User=ime
+Group=ime
+WorkingDirectory=/opt/image-metadata-editor
+ExecStart=/opt/image-metadata-editor/.venv/bin/python main.py
+Restart=on-failure
+RestartSec=3
+
+# --- Settings of the tool (all explained in the README, section Settings) ---
+# Listen on this machine only. The proxy in front does HTTPS.
+Environment=IME_HOST=127.0.0.1
+Environment=IME_PORT=8017
+Environment=IME_BEHIND_PROXY=on
+# One heavy job at a time on a small server, ten may wait.
+Environment=IME_MAX_JOBS=1
+Environment=IME_MAX_WAITING=10
+# Caps for a public site.
+Environment=IME_MAX_UPLOAD_MB=75
+Environment=IME_MAX_STORE_MB=2000
+Environment=IME_TTL_MINUTES=30
+
+# --- Where uploads live ---
+# systemd creates /var/cache/image-metadata-editor, owned by the service user.
+# Uploads go there, on disk, not into memory.
+CacheDirectory=image-metadata-editor
+CacheDirectoryMode=0700
+Environment=TMPDIR=/var/cache/image-metadata-editor
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=PYTHONUNBUFFERED=1
+
+# --- Sandbox: the tool opens files from strangers ---
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+UMask=0077
+
+# --- Caps, so the tool can never starve the rest of the server ---
+MemoryHigh=650M
+MemoryMax=800M
+CPUQuota=80%
+TasksMax=128
+
+[Install]
+WantedBy=multi-user.target

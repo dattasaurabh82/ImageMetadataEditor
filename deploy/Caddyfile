@@ -1,0 +1,40 @@
+# Caddy config for the Image Metadata Editor.
+# Install: see DEPLOY.md, part 5. Replace SITE_ADDRESS with the domain or the IP address of the server.
+# After editing this file, copy it again and run: sudo systemctl reload caddy
+
+{
+	servers {
+		timeouts {
+			read_header 15s
+			idle 2m
+		}
+	}
+}
+
+SITE_ADDRESS {
+	# A certificate for a bare IP address is only issued under the "shortlived" profile:
+	# valid about six days, renewed by Caddy itself. With a domain this block works too.
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
+	# A little above the tool's own upload cap, so the tool gives the friendly answer.
+	request_body {
+		max_size 80MB
+	}
+
+	encode zstd gzip
+
+	# The tool listens on this machine only.
+	reverse_proxy 127.0.0.1:8017
+
+	# Access log, kept 14 days, as the privacy note says.
+	log {
+		output file /var/log/caddy/image-metadata-editor.log {
+			roll_size 10MiB
+			roll_keep_for 336h
+		}
+	}
+}

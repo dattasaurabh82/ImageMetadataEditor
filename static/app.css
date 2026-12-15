@@ -84,6 +84,71 @@ body {
   color: var(--can-warn);
 }
 
+/* The status words, written by app.js. The legal links sit at the end of the same line. */
+.status-items {
+  display: flex;
+  flex-wrap: inherit;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.legal-links a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.legal-links a:hover {
+  color: var(--can-text-hi);
+}
+
+/* ===== Legal page ===== */
+
+.legal-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--can-space-4) var(--can-space-4) 48px;
+}
+
+.legal-page .can-window {
+  margin-bottom: var(--can-space-4);
+}
+
+.legal-page .can-window-body {
+  gap: var(--can-space-5);
+  padding: var(--can-space-8);
+  font-size: var(--can-font-size-lead);
+  line-height: 1.6;
+}
+
+.legal-page h2 {
+  margin: var(--can-space-6) 0 0;
+  font-size: var(--can-font-size-lead);
+  font-weight: var(--can-font-weight-regular);
+  color: var(--can-text-hi);
+}
+
+.legal-page h2:first-child {
+  margin-top: 0;
+}
+
+.legal-page p {
+  margin: 0;
+}
+
+.legal-page a {
+  color: var(--can-text-hi);
+}
+
+a.can-brand,
+a.can-btn {
+  text-decoration: none;
+}
+
+.legal-page .legal-note {
+  color: var(--can-text-lo);
+}
+
 /* ===== Stage: the image on the dotted desk ===== */
 
 .stage {
