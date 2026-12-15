@@ -30,6 +30,7 @@ A small web tool to see and change what a photo says about itself: when it was t
     - [Use](#use)
   - [Settings](#settings)
   - [Privacy and security](#privacy-and-security)
+  - [Limits for a public site](#limits-for-a-public-site)
   - [Outside services](#outside-services)
   - [Tests](#tests)
   - [Folder layout](#folder-layout)
@@ -172,6 +173,7 @@ Read-only, for information: file modified date, size, dimensions, color profile,
 - **FastAPI with uv.** Small, typed checks on every incoming value, and it streams uploads and downloads. uv gives one command to install and one to run.
 - **Pillow with pillow-heif for previews.** It decodes HEIC on macOS and Linux alike, with no system library to install. For RAW we take the JPEG preview the camera already put inside the file.
 - **Plain HTML, CSS and JavaScript.** Three files, no build step, nothing to compile before it runs.
+- **Our own copies of the libraries.** Leaflet, Font Awesome and the font sit in the repo, not on a CDN.
 - **Leaflet with OpenStreetMap.** Free, no key, no account. The dark map is the normal OpenStreetMap tiles with a CSS filter, so there is no second map provider.
 - **Two place search services.** Nominatim's rules forbid search while typing. Photon is built for exactly that and uses the same OpenStreetMap data. So Photon answers while we type, Nominatim answers on Enter and names the place under the pin.
 - **The CAN design language, terminal theme.** Mono type, grey windows on a dotted desk, one accent color. The photo is the only colorful thing on the screen, which is the point.
@@ -255,6 +257,16 @@ All settings are optional environment variables.
 - `IME_TTL_MINUTES`: how long an upload is kept after its last use. Default `30`.
 - `IME_EXIFTOOL`: path to exiftool, if it is not on the `PATH`.
 
+For a public site, see [Limits for a public site](#limits-for-a-public-site):
+
+- `IME_MAX_JOBS`: heavy jobs at the same time. Default `2`.
+- `IME_MAX_WAITING`: how many may wait in line. Default `10`.
+- `IME_RATE_LIMITS`: `off` switches the limits per visitor off. Default `on`.
+- `IME_BEHIND_PROXY`: `on` when a proxy on the same machine stands in front. Default `off`.
+- `IME_MAX_MEGAPIXELS`: largest picture we make a preview of. Default `120`.
+- `IME_MAX_STORE_MB`: most disk all kept uploads together may use. Default `2000`.
+- `IME_MAX_LOOKUPS_PER_DAY`: outside place lookups per day. Default `5000`.
+
 > [!IMPORTANT]
 > The server refuses to start on a public address without a password. On `127.0.0.1` no password is needed, because nothing outside the machine can reach it.
 
@@ -269,9 +281,22 @@ All settings are optional environment variables.
 - **The file type is decided by exiftool**, not by the file ending. A text file renamed to `.jpg` is refused.
 - **Uploads are deleted** 30 minutes after their last use, and all of them when the server starts.
 - **Limits**: upload size, and a 30 second stop on every exiftool call.
-- **Strict browser rules**: the page may load scripts and styles only from itself and two named CDNs, and images only from itself and the map tile server.
+- **Strict browser rules**: the page may load scripts, styles and fonts only from itself, and images only from itself and the map tile server.
+- **No CDN.** Leaflet, Font Awesome and the font are our own copies in [`static/vendor/`](static/vendor/README.md). Nobody outside can change them, and a visitor's address is not handed to a CDN company.
 
 There is no password in this repo. The login reads its password from `IME_PASSWORD` when the server starts.
+
+### Limits for a public site
+
+A site without a login has to protect itself. These are always on, with defaults that one person on their own machine never notices.
+
+- **A queue.** Heavy work runs a few jobs at a time. The rest waits, and the page says "waiting in line, others are ahead".
+- **Limits per visitor address.** 12 uploads and 40 downloads per 10 minutes, and limits on the place search.
+- **Caps.** On upload size, on pixel count, on the disk all uploads together may use, and on outside place lookups per day.
+- **Plain answers.** When a limit is hit, the status line says so in one sentence, for example "the tool is busy right now, try again in a moment".
+
+> [!WARNING]
+> These limits stop one visitor from hogging the tool. They do not stop a real flood from many addresses. For that a service in front of the server would be needed.
 
 ---
 
@@ -297,7 +322,7 @@ uv run pytest -q
 ```
 
 ```text
-96 passed
+130 passed
 ```
 
 What the tests cover:
@@ -307,6 +332,7 @@ What the tests cover:
 - **Remove actions**: location only, and all, with color profile and orientation surviving.
 - **Refusals**: wrong type, too large, bad id, bad coordinates, values that look like exiftool options.
 - **Security rules**: password, headers, the refusal to start on a public address without a password.
+- **Public-site limits**: the queue, the limits per address, the caps, the real visitor address behind a proxy.
 - **Place search** with the outside calls replaced, so the tests need no network.
 
 The test images are made during the test run. There are no image files in the repo.
@@ -324,11 +350,13 @@ ImageMetadataEditor/
 ├── preview.py         JPEG preview for every format
 ├── store.py           temp folder per upload, cleanup
 ├── geocode.py         Photon and Nominatim
+├── limits.py          queue, limits per visitor, daily lookup cap
 ├── static/
 │   ├── index.html
 │   ├── app.css
 │   ├── app.js
-│   └── can/           the CAN design language css
+│   ├── can/           the CAN design language css
+│   └── vendor/        our copies of Leaflet, Font Awesome, the font
 ├── tests/
 ├── mock/              the first UI mock, kept as a reference
 ├── assets/            pictures for this README

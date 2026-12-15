@@ -37,7 +37,8 @@ Out of scope:
 | Frontend | plain HTML, CSS, JS | no build step, three static files |
 | Map | Leaflet with OpenStreetMap tiles, darkened in CSS | free, no key, no second tile provider |
 | Place search | Photon while typing, Nominatim on Enter, both called by our server | free, no key |
-| Icons | Font Awesome from a CDN | named in one place in `app.js` |
+| Icons | Font Awesome, our own copy | named in one place in `app.js` |
+| Libraries | Leaflet, Font Awesome and the font live in `static/vendor/` | nothing is loaded from a CDN, see `static/vendor/README.md` |
 | Look | CAN design language, terminal theme | `can-tokens.css` and `can-components.css` copied into `static/can/` |
 | Hosting | Dockerfile | same image runs on any Linux server |
 
@@ -58,18 +59,19 @@ ImageMetadataEditor/
 ├── exif.py            the only place that runs exiftool
 ├── preview.py         makes the JPEG preview
 ├── store.py           temp folders per upload, cleanup
-├── geocode.py         Nominatim search and reverse lookup
+├── geocode.py         Photon and Nominatim
+├── limits.py          queue, limits per visitor, daily lookup cap
 ├── static/
 │   ├── index.html
 │   ├── app.css
-│   └── app.js
+│   ├── app.js
+│   ├── can/           the CAN design language css
+│   └── vendor/        our copies of Leaflet, Font Awesome, the font
 ├── tests/
-├── Dockerfile
 ├── pyproject.toml
 ├── README.md
-├── SPEC.md
-├── CONTEXT.md
-└── LOG.md
+├── DEPLOY.md
+└── SPEC.md
 ```
 
 ---
@@ -180,7 +182,22 @@ Status codes: `400` for a malformed id, `404` for an unknown or expired id, `413
 
 `format` is exiftool's file type, with one exception: a WebP is always `"WEBP"`. The download keeps the user's file ending, unless the real type differs from it.
 
-When a password is set, every route asks for it, `/api/health` included.
+When a password is set, every route asks for it, except `/api/health`.
+
+### `GET /api/busy`
+
+Answers `{"waiting": 2}`: how many heavy requests wait in line right now. It never waits itself. The page asks it every 1.5 seconds while an upload or a download is pending, and shows "waiting in line, others are ahead" when the number is above zero.
+
+### Answers when the tool protects itself
+
+| Case | Status | Sentence |
+| --- | --- | --- |
+| The line is full, or a request waited over 60 seconds | `503`, `Retry-After: 10` | The tool is busy right now. Try again in a moment. |
+| One address asks too often | `429`, `Retry-After` in seconds | Too many requests from your address. Wait a minute and try again. |
+| All kept uploads together are over the store cap | `503` | The tool is full right now. Try again in a few minutes. |
+| The daily number of outside place lookups is used up | `503` | The place search is resting until tomorrow. |
+
+`/api/suggest` never shows these: over its limit or with lookups used up it answers an empty list.
 
 ---
 
@@ -282,7 +299,11 @@ Every screen text is checked against one question: does it help the person editi
 6. **Cleanup**: an upload folder is deleted `30` minutes after its last use, and all of them at startup. Two servers on one machine share that folder, so starting the second one clears the first one's uploads.
 7. **Bind**: `127.0.0.1` by default.
 8. **Password**: HTTP Basic Auth when `IME_PASSWORD` is set. The server refuses to start on a non-loopback address without it.
-9. **Headers**: a Content Security Policy that allows only our own files, the two CDNs and the map tiles.
+9. **Headers**: a Content Security Policy that allows only our own files and the map tiles. No CDN. Behind a proxy we also send `Strict-Transport-Security`.
+10. **Queue**: heavy work (reading tags, making a preview, writing a copy) runs a few jobs at a time. The rest waits in a short line.
+11. **Limits per visitor address**, in memory: 12 uploads, 40 previews and 40 downloads per 10 minutes, 60 suggestions, 15 searches and 40 place names per minute.
+12. **Real visitor address**: `X-Forwarded-For` counts only when `IME_BEHIND_PROXY` is on and the direct peer is on this machine. Otherwise the header is ignored, so nobody can fake an address.
+13. **Caps**: a pixel cap for previews, a cap on the disk all uploads together may use, a daily cap on outside place lookups.
 
 Settings, all optional environment variables:
 
@@ -294,6 +315,13 @@ Settings, all optional environment variables:
 | `IME_MAX_UPLOAD_MB` | `200` | upload limit |
 | `IME_TTL_MINUTES` | `30` | life of an upload |
 | `IME_EXIFTOOL` | `exiftool` | path to the binary |
+| `IME_MAX_JOBS` | `2` | heavy jobs at the same time |
+| `IME_MAX_WAITING` | `10` | heavy requests allowed to wait in line |
+| `IME_RATE_LIMITS` | `on` | `off` switches the limits per address off |
+| `IME_BEHIND_PROXY` | `off` | `on` when a proxy on the same machine stands in front |
+| `IME_MAX_MEGAPIXELS` | `120` | largest picture we make a preview of |
+| `IME_MAX_STORE_MB` | `2000` | most disk all kept uploads together may use |
+| `IME_MAX_LOOKUPS_PER_DAY` | `5000` | outside place lookups per day |
 
 ---
 
