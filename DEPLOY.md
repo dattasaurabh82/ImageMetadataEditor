@@ -24,6 +24,7 @@ This guide is written for any Ubuntu server. It names no address and no account.
 - [Part 3: prove it works on this server](#part-3-prove-it-works-on-this-server)
 - [Part 4: run it as a service](#part-4-run-it-as-a-service)
 - [Part 5: HTTPS and the open door](#part-5-https-and-the-open-door)
+- [Adding a domain](#adding-a-domain)
 - [Undo](#undo)
 - [Open items](#open-items)
 
@@ -70,10 +71,12 @@ sudo systemctl restart image-metadata-editor
 - **[`deploy/Caddyfile`](deploy/Caddyfile)**: copy it again with the address written in, check it, reload Caddy. A reload does not drop visitors.
 
 ```bash
-sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
 sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
+
+Without a domain the file is [`deploy/Caddyfile.ip`](deploy/Caddyfile.ip) and the first line is the one in [part 5](#part-5-https-and-the-open-door).
 
 4. **Check** that the site answers. Run this from your computer.
 
@@ -359,9 +362,11 @@ journalctl -u image-metadata-editor -n 50
 
 ## Part 5: HTTPS and the open door
 
-**Caddy** stands in front of the tool. It holds the certificate, speaks HTTPS to the visitor and passes each request on to `127.0.0.1:8017`. The config is [`deploy/Caddyfile`](deploy/Caddyfile).
+**Caddy** stands in front of the tool. It holds the certificate, speaks HTTPS to the visitor and passes each request on to `127.0.0.1:8017`.
 
 The certificate comes from Let's Encrypt. With a domain it is the usual one. Without a domain it also works: Let's Encrypt issues a certificate for the bare IP address, valid about six days, and Caddy renews it by itself.
+
+There is one config for each case: [`deploy/Caddyfile`](deploy/Caddyfile) with a domain, [`deploy/Caddyfile.ip`](deploy/Caddyfile.ip) without. We ran this part without a domain first and added the domain afterwards, see [Adding a domain](#adding-a-domain).
 
 > [!IMPORTANT]
 > Ubuntu's own Caddy package was too old for this when we looked (2.6). We install Caddy from its official package source and ran this part with `v2.11.9`.
@@ -383,10 +388,16 @@ v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
 
 After the install Caddy already runs, with a welcome page on port 80. Nobody sees it while the firewall is closed.
 
-2. **Put** our config in place, with the server's address written in. `<server-address>` is the domain, or the public IP address when there is no domain.
+2. **Put** our config in place, with the server's address written in. Without a domain, `<server-address>` is the public IP address:
 
 ```bash
-sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile.ip | sudo tee /etc/caddy/Caddyfile
+```
+
+With a domain:
+
+```bash
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
 ```
 
 3. **Check** the config, as the `caddy` user.
@@ -491,6 +502,39 @@ What we also tried from outside, on `2026-12-15`:
 
 > [!NOTE]
 > With a short-lived certificate, a Caddy that is stopped for more than a few days comes back with an expired certificate. It fetches a new one at start, as long as ports 80 and 443 are open.
+
+---
+
+## Adding a domain
+
+The site can start on a bare IP address and get a name later. Nothing in the tool changes, only DNS and the Caddy config.
+
+1. **Add** an `A` record for the name at the DNS provider, pointing to the server's public IP address.
+
+> [!IMPORTANT]
+> If the DNS provider can also proxy the traffic (Cloudflare calls it "Proxied", the orange cloud), switch that off for this record: "DNS only". With the proxy on, every upload passes through the provider, the privacy note would have to say so, and all visitors would arrive from the provider's addresses, which breaks the limit per visitor.
+
+2. **Check** that the name points to the server. Run this from your computer.
+
+```bash
+dig +short <domain>
+```
+
+```text
+<server-ip>
+```
+
+3. **Switch** Caddy to the config with a domain, check it, load it.
+
+```bash
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+Caddy fetches a certificate for the name by itself. The bare IP address keeps its own certificate and sends visitors on to the name.
+
+4. **Repeat** [the checks from outside](#the-checks-from-outside) with the name.
 
 ---
 

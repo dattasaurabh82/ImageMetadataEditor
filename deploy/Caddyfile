@@ -1,5 +1,6 @@
-# Caddy config for the Image Metadata Editor.
-# Install: see DEPLOY.md, part 5. Replace SITE_ADDRESS with the domain or the IP address of the server.
+# Caddy config for the Image Metadata Editor on a server WITH a domain.
+# Without a domain, use the file Caddyfile.ip next to this one.
+# Install: see DEPLOY.md, part 5. Replace SITE_NAME with the domain and SITE_IP with the public IP address.
 # After editing this file, copy it again and run: sudo systemctl reload caddy
 {
 	servers {
@@ -10,15 +11,7 @@
 	}
 }
 
-SITE_ADDRESS {
-	# A certificate for a bare IP address is only issued under the "shortlived" profile:
-	# valid about six days, renewed by Caddy itself. With a domain this block works too.
-	tls {
-		issuer acme {
-			profile shortlived
-		}
-	}
-
+SITE_NAME {
 	# A little above the tool's own upload cap, so the tool gives the friendly answer.
 	request_body {
 		max_size 80MB
@@ -36,4 +29,17 @@ SITE_ADDRESS {
 			roll_keep_for 336h
 		}
 	}
+}
+
+# Visitors who still use the bare IP address are sent on to the name.
+# A certificate for a bare IP address is only issued under the "shortlived" profile.
+# Delete this block if the address should not answer at all.
+SITE_IP {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
+	redir https://SITE_NAME{uri} permanent
 }
