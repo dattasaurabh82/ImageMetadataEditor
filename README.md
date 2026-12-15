@@ -397,7 +397,7 @@ ImageMetadataEditor/
 
 The tool is on its way to a small Linux server, as a public website without a login.
 
-How we set it up is in [DEPLOY.md](DEPLOY.md): its own user, its own folder under `/opt`, HTTPS in front. The guide is written for any Ubuntu server.
+How we run it is in [DEPLOY.md](DEPLOY.md). It starts with the [day to day](DEPLOY.md#day-to-day) part: what to do after a change, and how to start, stop and look. Below that is how the server was set up: its own user, its own folder under `/opt`, HTTPS in front. The guide is written for any Ubuntu server.
 
 What is decided:
 

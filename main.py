@@ -327,7 +327,9 @@ def _over_limit(request: Request, kind: str) -> ApiError | None:
     wait = limits.allow(_address(request), kind)
     if not wait:
         return None
-    message = "Too many requests from your address. Wait a minute and try again."
+    minutes = max(1, math.ceil(wait / 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    message = f"Too many requests from your address. Try again in about {minutes} {unit}."
     return ApiError(429, message, {"Retry-After": str(wait)})
 
 

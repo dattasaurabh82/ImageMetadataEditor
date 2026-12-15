@@ -1,16 +1,22 @@
 # Deploying the Image Metadata Editor
 
-How we put the tool on a small Linux server as a public website: its own user, its own folder, HTTPS in front.
+How we run the tool on a small Linux server as a public website, and how we put it there: its own user, its own folder, HTTPS in front.
+
+The guide is layered. [Day to day](#day-to-day) comes first: what to do after a change, and how to start, stop and look. Below that is how the server was set up, part by part, and why.
 
 This guide is written for any Ubuntu server. It names no address and no account. Where a value is ours to choose, it stands in angle brackets, like `<repo-url>`.
 
 > [!IMPORTANT]
-> All five parts are done and checked on a real server on `2026-12-15`. Every command in here has run, and the output shown is what we saw.
+> All five setup parts are done and checked on a real server on `2026-12-15`. Every command in the setup parts has run, and the output shown is what we saw.
 
 ---
 
 ## Contents
 
+- [Day to day](#day-to-day)
+  - [After a change](#after-a-change)
+  - [Start, stop, look](#start-stop-look)
+  - [What runs by itself](#what-runs-by-itself)
 - [What we are building](#what-we-are-building)
 - [What the server needs](#what-the-server-needs)
 - [Part 1: a user and a folder](#part-1-a-user-and-a-folder)
@@ -18,9 +24,92 @@ This guide is written for any Ubuntu server. It names no address and no account.
 - [Part 3: prove it works on this server](#part-3-prove-it-works-on-this-server)
 - [Part 4: run it as a service](#part-4-run-it-as-a-service)
 - [Part 5: HTTPS and the open door](#part-5-https-and-the-open-door)
-- [Updating](#updating)
 - [Undo](#undo)
 - [Open items](#open-items)
+
+---
+
+## Day to day
+
+Two things run on the server: the **tool** (the service `image-metadata-editor`) and **Caddy** in front of it (the service `caddy`). The code lives in `/opt/image-metadata-editor`.
+
+### After a change
+
+1. **On your computer**: run the tests, commit, push.
+
+```bash
+uv run pytest -q
+git push
+```
+
+2. **On the server**: pull, and install what the lock file asks for.
+
+```bash
+cd /opt/image-metadata-editor
+git pull
+uv sync --frozen --no-dev
+```
+
+3. **Restart only what the change touched.**
+
+- **Pages, styles, scripts under `static/`**: nothing. The next page load shows them.
+- **Python files, `pyproject.toml`, `uv.lock`**: restart the tool.
+
+```bash
+sudo systemctl restart image-metadata-editor
+```
+
+- **[`deploy/image-metadata-editor.service`](deploy/image-metadata-editor.service)**: copy it again, then restart the tool.
+
+```bash
+sudo cp /opt/image-metadata-editor/deploy/image-metadata-editor.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl restart image-metadata-editor
+```
+
+- **[`deploy/Caddyfile`](deploy/Caddyfile)**: copy it again with the address written in, check it, reload Caddy. A reload does not drop visitors.
+
+```bash
+sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+4. **Check** that the site answers. Run this from your computer.
+
+```bash
+curl -s https://<server-address>/api/health
+```
+
+```text
+{"ok":true,"exiftool":"13.50"}
+```
+
+> [!NOTE]
+> Restarting the tool clears all uploads that visitors have open. They have to upload again.
+
+### Start, stop, look
+
+The same words work for both services. Put `caddy` in place of `image-metadata-editor` for Caddy.
+
+```bash
+systemctl status image-metadata-editor
+sudo systemctl stop image-metadata-editor
+sudo systemctl start image-metadata-editor
+sudo systemctl restart image-metadata-editor
+sudo journalctl -u image-metadata-editor -n 50 --no-pager
+```
+
+- **Close the site for a while**: stop Caddy. The tool keeps running, nobody reaches it.
+- **Who visited**: Caddy's access log is `/var/log/caddy/image-metadata-editor.log`.
+- **Is someone waiting**: `curl -s 127.0.0.1:8017/api/busy` on the server.
+
+### What runs by itself
+
+- **Both services** start at boot. The tool is started again if it stops.
+- **The certificate** is renewed by Caddy. Nothing to do.
+- **Uploads** are deleted 30 minutes after their last use, and all of them at a restart of the tool.
+- **The access log** is rolled at 10 MB and kept 14 days.
 
 ---
 
@@ -394,32 +483,14 @@ What we also tried from outside, on `2026-12-15`:
 - **A full round**: a JPEG uploaded, preview fetched, date, place, title and keywords written, the download read back with exiftool. All correct.
 - **Load**: four uploads of 23 MB at the same time. All four answered 200, in 16 to 19 seconds.
 - **The limit per visitor**: 18 quick place searches. The first 15 were taken, the rest got `429` with `Retry-After`. A forged `X-Forwarded-For` header did not reset the count, so the tool sees the visitor's real address through Caddy.
+- **A full line**: 24 edits of an 18 MB file at the same moment. One ran, ten waited, the other 13 were turned away with `503`. A second visitor got an upload and three edits through in the same seconds.
+- **Two visitors**: when one address was over its limit, the other was still served.
+- **The caps**: a file of 80 MB was refused with `413` and a plain sentence. An image of 132 megapixels was taken and could be edited, but got no preview. The 13th upload inside ten minutes was refused.
 - **The security headers** arrive: `Strict-Transport-Security`, the content security policy, `X-Frame-Options: DENY`.
 - **The other site** on the same server kept running.
 
 > [!NOTE]
 > With a short-lived certificate, a Caddy that is stopped for more than a few days comes back with an expired certificate. It fetches a new one at start, as long as ports 80 and 443 are open.
-
----
-
-## Updating
-
-On the server, as the admin user:
-
-```bash
-cd /opt/image-metadata-editor
-git pull
-uv sync --frozen --no-dev
-```
-
-Then restart the service, so it runs the new code:
-
-```bash
-sudo systemctl restart image-metadata-editor
-```
-
-> [!TIP]
-> If [`deploy/Caddyfile`](deploy/Caddyfile) changed, repeat steps 2, 3 and 5 of [Part 5](#part-5-https-and-the-open-door). If only pages under `static/` changed, no restart is needed.
 
 ---
 

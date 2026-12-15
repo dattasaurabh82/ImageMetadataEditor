@@ -193,7 +193,7 @@ Answers `{"waiting": 2}`: how many heavy requests wait in line right now. It nev
 | Case | Status | Sentence |
 | --- | --- | --- |
 | The line is full, or a request waited over 60 seconds | `503`, `Retry-After: 10` | The tool is busy right now. Try again in a moment. |
-| One address asks too often | `429`, `Retry-After` in seconds | Too many requests from your address. Wait a minute and try again. |
+| One address asks too often | `429`, `Retry-After` in seconds | Too many requests from your address. Try again in about N minutes. |
 | All kept uploads together are over the store cap | `503` | The tool is full right now. Try again in a few minutes. |
 | The daily number of outside place lookups is used up | `503` | The place search is resting until tomorrow. |
 

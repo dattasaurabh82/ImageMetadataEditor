@@ -18,10 +18,16 @@ import store
 from conftest import upload
 
 BUSY = {"error": "The tool is busy right now. Try again in a moment."}
-TOO_MANY = {"error": "Too many requests from your address. Wait a minute and try again."}
 FULL = {"error": "The tool is full right now. Try again in a few minutes."}
 RESTING = {"error": "The place search is resting until tomorrow."}
 UNKNOWN_ID = "0" * 32
+
+
+def too_many(seconds: int) -> dict:
+    minutes = max(1, -(-seconds // 60))
+    unit = "minute" if minutes == 1 else "minutes"
+    return {"error": f"Too many requests from your address. Try again in about {minutes} {unit}."}
+
 
 
 class Clock:
@@ -169,7 +175,7 @@ def test_limit_triggers_and_recovers(client, clock, fake_places, kind, call, lim
         assert call(client).status_code != 429
     answer = call(client)
     assert answer.status_code == 429
-    assert answer.json() == TOO_MANY
+    assert answer.json() == too_many(window)
     assert answer.headers["retry-after"] == str(window)
     clock.now += window - 1
     assert call(client).headers["retry-after"] == "1"
