@@ -8,7 +8,7 @@ const ICONS = {
   strip: "fa-solid fa-eraser",
   reset: "fa-solid fa-rotate-left",
   download: "fa-solid fa-download",
-  sponsor: "fa-solid fa-heart",
+  heart: "fa-solid fa-heart",
 };
 
 // Each field row on screen and the fields it carries.

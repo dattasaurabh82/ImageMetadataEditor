@@ -103,21 +103,22 @@ body {
   color: var(--can-text-hi);
 }
 
-/* Sponsor link: quiet until a copy was downloaded, then it asks once. */
-.sponsor-link i {
+/* Link to the sponsor page: quiet until a copy was downloaded, then it asks once.
+   The class names avoid the word "sponsor": ad blockers hide elements named like that. */
+.thanks-link i {
   margin-right: var(--can-space-2);
   font-size: 0.85em;
 }
 
-.sponsor-ask {
+.thanks-ask {
   display: none;
 }
 
-.has-downloaded .sponsor-link {
+.has-downloaded .thanks-link {
   color: var(--can-accent);
 }
 
-.has-downloaded .sponsor-ask {
+.has-downloaded .thanks-ask {
   display: inline;
 }
 
