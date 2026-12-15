@@ -103,6 +103,24 @@ body {
   color: var(--can-text-hi);
 }
 
+/* Sponsor link: quiet until a copy was downloaded, then it asks once. */
+.sponsor-link i {
+  margin-right: var(--can-space-2);
+  font-size: 0.85em;
+}
+
+.sponsor-ask {
+  display: none;
+}
+
+.has-downloaded .sponsor-link {
+  color: var(--can-accent);
+}
+
+.has-downloaded .sponsor-ask {
+  display: inline;
+}
+
 /* A button that reads like the links next to it. */
 .link-btn {
   padding: 0;

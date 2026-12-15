@@ -8,6 +8,7 @@ const ICONS = {
   strip: "fa-solid fa-eraser",
   reset: "fa-solid fa-rotate-left",
   download: "fa-solid fa-download",
+  sponsor: "fa-solid fa-heart",
 };
 
 // Each field row on screen and the fields it carries.
@@ -832,6 +833,8 @@ async function downloadCopy() {
   if (failure) say(failure.message || GENERIC_ERROR, true);
   else {
     state.savedKey = pendingKey();
+    // The one moment we ask: right after the tool did its job.
+    document.body.classList.add("has-downloaded");
     say("downloaded " + name);
   }
 }
