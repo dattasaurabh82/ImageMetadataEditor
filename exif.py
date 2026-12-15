@@ -93,7 +93,8 @@ def detect(path: Path) -> tuple[str, str] | None:
         data = _read_json(path, ["-FileType", "-FileTypeExtension"])
     except ExifError:
         return None
-    file_type = str(data.get("File:FileType", "")).upper()
+    # exiftool calls a WebP with extra chunks "Extended WEBP". We keep the last word.
+    file_type = str(data.get("File:FileType", "")).upper().split(" ")[-1]
     ext = str(data.get("File:FileTypeExtension", "")).lower()
     if file_type not in SUPPORTED_TYPES or not re.fullmatch(r"[a-z0-9]{1,5}", ext):
         return None

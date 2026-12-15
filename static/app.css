@@ -1,0 +1,443 @@
+/*
+ * Image Metadata Editor: only what the CAN design language does not carry.
+ * Loaded after can/can-tokens.css and can/can-components.css.
+ * Colours come from the CAN variables only.
+ */
+
+/* Type: one step larger than CAN's sizes, for a form that is read and typed in. */
+:root {
+  --can-font-size-meta: 10.5px;
+  --can-font-size-label: 11.5px;
+  --can-font-size-control: 12px;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+}
+
+/* ===== Shell: top bar / workspace / status line ===== */
+
+.app {
+  height: auto;
+}
+
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  height: auto;
+  min-height: var(--can-size-topbar);
+  gap: var(--can-space-3) var(--can-space-4);
+  padding: var(--can-space-3) var(--can-space-5);
+}
+
+.brand-file {
+  min-width: 0;
+  margin-left: var(--can-space-3);
+}
+
+.topbar-end {
+  flex-wrap: wrap;
+  gap: var(--can-space-3);
+  margin-left: auto;
+}
+
+.topbar .can-btn {
+  background: var(--can-win);
+}
+
+.topbar .can-btn.is-primary {
+  background: var(--can-strong);
+}
+
+.topbar .can-status-dot {
+  margin-left: var(--can-space-3);
+}
+
+.workspace {
+  grid-template-columns: minmax(0, 1fr) 450px;
+  align-items: start;
+}
+
+.workspace.is-empty {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.statusbar {
+  font-variant-numeric: tabular-nums;
+}
+
+.status-warn {
+  color: var(--can-warn);
+}
+
+/* ===== Stage: the image on the dotted desk ===== */
+
+.stage {
+  position: sticky;
+  top: 0;
+  display: grid;
+  place-items: center;
+  min-height: calc(100vh - var(--can-size-topbar) - var(--can-size-statusbar) - var(--can-space-4));
+  padding: 24px;
+}
+
+.is-dragging .stage {
+  outline: 1px dashed var(--can-text);
+  outline-offset: -4px;
+}
+
+.photo,
+.photo-missing {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.photo {
+  display: block;
+  min-width: 0;
+  max-width: min(100%, 720px);
+  max-height: calc(100vh - var(--can-size-topbar) - var(--can-size-statusbar) - 56px);
+}
+
+.photo-missing {
+  display: grid;
+  place-items: center;
+  width: min(100%, 720px);
+  aspect-ratio: 4 / 3;
+  padding: var(--can-space-6);
+  background: var(--can-win);
+  border: 1px solid var(--can-line);
+  color: var(--can-text);
+  text-align: center;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--can-space-5);
+  width: min(100%, 440px);
+}
+
+.dropzone {
+  width: 100%;
+  padding: 44px var(--can-space-8);
+  background: transparent;
+  border: 1px dashed var(--can-text);
+  border-radius: var(--can-radius-window);
+  color: var(--can-chrome);
+  cursor: pointer;
+}
+
+.dropzone:hover,
+.is-dragging .dropzone {
+  border-color: var(--can-text-hi);
+  color: var(--can-text-hi);
+}
+
+.formats {
+  margin: 0;
+  font-size: var(--can-font-size-meta);
+  color: var(--can-chrome);
+  opacity: 0.7;
+  text-align: center;
+}
+
+/* ===== Column of windows ===== */
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--can-space-4);
+  min-width: 0;
+  padding-bottom: var(--can-space-4);
+}
+
+.can-window-path {
+  flex: 1;
+}
+
+.can-window-bar .can-icon-btn {
+  padding: var(--can-space-2) var(--can-space-3);
+}
+
+/* ===== Buttons and fields: the mock's spacing on CAN's classes ===== */
+
+.can-btn {
+  padding: var(--can-space-3) var(--can-space-5);
+  white-space: nowrap;
+}
+
+.can-btn.is-primary {
+  flex: none;
+}
+
+.can-btn.is-danger:hover:not(:disabled) {
+  color: var(--can-danger);
+  border-color: var(--can-danger);
+}
+
+.can-btn[aria-pressed='true'] {
+  color: var(--can-text-hi);
+  border-color: var(--can-line-strong);
+}
+
+.can-btn i {
+  font-size: 11px;
+}
+
+.can-input,
+.can-select,
+.can-textarea {
+  min-width: 0;
+  padding: var(--can-space-3) var(--can-space-4);
+}
+
+.can-select {
+  padding-right: 20px;
+}
+
+.can-textarea {
+  min-height: 52px;
+}
+
+.can-input:disabled,
+.can-select:disabled,
+.can-textarea:disabled,
+.chips.is-disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Label column and control column. A changed row gets the accent caret and a brighter label. */
+.field-row {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: var(--can-space-3);
+  align-items: center;
+}
+
+.field-row > .can-label::before {
+  content: '›';
+  color: transparent;
+  margin-right: var(--can-space-3);
+}
+
+.field-row.is-changed > .can-label {
+  color: var(--can-text-hi);
+}
+
+.field-row.is-changed > .can-label::before {
+  color: var(--can-accent);
+}
+
+.value {
+  color: var(--can-text-hi);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--can-space-3);
+}
+
+.datetime {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px;
+  gap: var(--can-space-3);
+}
+
+.search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--can-space-3);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--can-space-3);
+}
+
+/* ===== Place search results ===== */
+
+.result {
+  width: 100%;
+  background: transparent;
+  border-width: 1px 0 0;
+  border-style: solid;
+  border-color: transparent;
+  color: var(--can-text);
+  font-size: var(--can-font-size-label);
+  text-align: left;
+}
+
+.result:hover,
+.result:focus-visible {
+  color: var(--can-text-hi);
+}
+
+/* ===== Keywords ===== */
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--can-space-2);
+  padding: var(--can-space-2);
+  background: var(--can-field);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+}
+
+.chips:focus-within {
+  border-color: var(--can-line-strong);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--can-space-2);
+  max-width: 100%;
+  padding: 1px 4px 1px 7px;
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-tiny);
+  color: var(--can-text-hi);
+  font-size: var(--can-font-size-label);
+  overflow-wrap: anywhere;
+}
+
+.chip button {
+  padding: 0 2px;
+  background: none;
+  border: 0;
+  color: var(--can-text);
+  cursor: pointer;
+}
+
+.chip button:hover:not(:disabled) {
+  color: var(--can-text-hi);
+}
+
+.chip button:disabled {
+  cursor: default;
+}
+
+.chip-input {
+  flex: 1;
+  min-width: 90px;
+  padding: 2px 4px;
+  background: transparent;
+  border: 0;
+  color: var(--can-text-hi);
+}
+
+.chip-input::placeholder {
+  color: var(--can-text-lo);
+}
+
+/* ===== Map: OpenStreetMap tiles darkened in CSS, Leaflet chrome in CAN colours ===== */
+
+.map {
+  height: 220px;
+  background: var(--can-field);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+  z-index: 0;
+}
+
+.leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) grayscale(0.75) brightness(0.85) contrast(0.95);
+}
+
+.leaflet-container {
+  font-family: var(--can-font-family-mono);
+  font-size: 10px;
+}
+
+.leaflet-bar {
+  border: 1px solid var(--can-line) !important;
+  border-radius: var(--can-radius-control) !important;
+  box-shadow: none !important;
+}
+
+.leaflet-bar a {
+  width: 24px !important;
+  height: 24px !important;
+  line-height: 22px !important;
+  font-size: 14px !important;
+  background: var(--can-win) !important;
+  color: var(--can-text) !important;
+  border-bottom-color: var(--can-line) !important;
+}
+
+.leaflet-bar a:hover {
+  background: var(--can-hover) !important;
+  color: var(--can-text-hi) !important;
+}
+
+.leaflet-control-attribution {
+  background: var(--can-win) !important;
+  color: var(--can-text-lo) !important;
+}
+
+.leaflet-control-attribution a {
+  color: var(--can-text) !important;
+}
+
+.pin {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--can-accent);
+  box-shadow: 0 0 0 4px var(--can-accent-soft);
+  cursor: grab;
+}
+
+/* ===== Narrow window: one column, image above the windows, nothing sticky ===== */
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stage {
+    position: static;
+    min-height: 0;
+    padding: var(--can-space-6);
+  }
+
+  .workspace.is-empty .stage {
+    min-height: 50vh;
+  }
+
+  .photo {
+    max-height: 60vh;
+  }
+
+  .brand-file {
+    display: none;
+  }
+
+  .statusbar {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: var(--can-size-statusbar);
+    padding-top: var(--can-space-2);
+    padding-bottom: var(--can-space-2);
+    white-space: normal;
+  }
+}
+
+@media (max-width: 520px) {
+  .field-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--can-space-2);
+  }
+}

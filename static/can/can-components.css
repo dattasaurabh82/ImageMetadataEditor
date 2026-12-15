@@ -1,0 +1,883 @@
+/*
+ * CAN design language: components.
+ * Requires css/can-tokens.css. Framework-agnostic: plain class names, prefix `can-`.
+ * States use `.is-*` classes or ARIA attributes (both are supported where it matters).
+ * See SPEC.md for anatomy, usage and copy rules.
+ */
+
+/* ===== Base: put `.can` on <body> (or any root) to opt a subtree into the language ===== */
+
+.can {
+  font-family: var(--can-font-family-mono);
+  font-size: var(--can-font-size-body);
+  line-height: var(--can-line-height-body);
+  color: var(--can-text);
+  background: var(--can-desk);
+  -webkit-font-smoothing: antialiased;
+}
+
+.can *,
+.can *::before,
+.can *::after {
+  box-sizing: border-box;
+}
+
+.can button,
+.can input,
+.can select,
+.can textarea {
+  font: inherit;
+  color: inherit;
+}
+
+/* Components set `display`, which would otherwise override the hidden attribute. */
+.can [hidden] {
+  display: none !important;
+}
+
+.can ::selection {
+  background: var(--can-accent-soft);
+}
+
+.can :focus-visible {
+  outline: 1px solid var(--can-accent);
+  outline-offset: 1px;
+}
+
+/* ===== App shell: top bar / workspace / status line ===== */
+
+.can-app {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 100vh;
+}
+
+.can-topbar {
+  height: var(--can-size-topbar);
+  flex: none;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: var(--can-space-6);
+  padding: 0 calc(var(--can-space-4) + 2px);
+}
+
+.can-topbar-start,
+.can-topbar-end {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-2);
+  min-width: 0;
+}
+
+.can-topbar-end {
+  justify-content: flex-end;
+}
+
+/* "PRODUCT—V1.2" wordmark: uppercase product, em dash, version. */
+.can-brand {
+  color: var(--can-text-hi);
+  font-size: var(--can-font-size-lead);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+/* "~/document-name" next to the brand. */
+.can-brand-file {
+  color: var(--can-chrome);
+  opacity: 0.7;
+  font-size: var(--can-font-size-control);
+  margin-left: var(--can-space-5);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.can-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--can-chrome);
+  opacity: 0.35;
+  margin: 0 var(--can-space-3);
+  flex: none;
+}
+
+/* Saved / unsaved indicator. Accent = all good; warn = attention. */
+.can-status-dot {
+  width: var(--can-size-dot);
+  height: var(--can-size-dot);
+  border-radius: 50%;
+  background: var(--can-accent);
+  flex: none;
+  transition: background var(--can-motion-fast);
+}
+
+.can-status-dot.is-warn,
+.can-status-dot[data-state='warn'] {
+  background: var(--can-warn);
+}
+
+.can-workspace {
+  flex: 1;
+  display: grid;
+  grid-template-columns: var(--can-size-panel-left) 1fr var(--can-size-panel-right);
+  gap: var(--can-space-4);
+  padding: 0 var(--can-space-4);
+  min-height: 0;
+  transition: grid-template-columns var(--can-motion-fast) var(--can-motion-ease);
+}
+
+.can-statusbar {
+  flex: none;
+  height: var(--can-size-statusbar);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 calc(var(--can-space-4) + 4px);
+  font-size: var(--can-font-size-meta);
+  color: var(--can-chrome);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.can-statusbar-end {
+  margin-left: auto;
+  display: flex;
+  gap: 7px;
+}
+
+.can-pipe {
+  opacity: 0.45;
+}
+
+.can-pipe::before {
+  content: '|';
+}
+
+.can-hint {
+  opacity: 0.7;
+}
+
+/* ===== Side panels and collapsed rails ===== */
+
+.can-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--can-space-4);
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.can-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+/* A collapsed panel: a slim window with its paths written vertically. */
+.can-rail {
+  width: var(--can-size-rail);
+  background: var(--can-win);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-window);
+  box-shadow: var(--can-shadow);
+  color: var(--can-text-lo);
+  cursor: pointer;
+  padding: var(--can-space-5) 0;
+  display: flex;
+  justify-content: center;
+}
+
+.can-rail > span {
+  writing-mode: vertical-rl;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.can-rail.is-end > span {
+  transform: rotate(180deg);
+}
+
+.can-rail:hover {
+  color: var(--can-text-hi);
+}
+
+/* ===== Window: the core container ===== */
+
+.can-window {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  min-height: 0;
+  background: var(--can-win);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-window);
+  box-shadow: var(--can-shadow);
+}
+
+.can-window.is-grow {
+  flex: 1 1 0;
+  min-height: 160px;
+}
+
+.can-window-bar {
+  height: var(--can-size-window-bar);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--can-space-3);
+  padding: 0 var(--can-space-2) 0 var(--can-space-5);
+  border-bottom: 1px solid var(--can-line);
+  font-size: var(--can-font-size-meta);
+  color: var(--can-text);
+  user-select: none;
+}
+
+.can-window.is-minimised .can-window-bar {
+  border-bottom-color: transparent;
+}
+
+.can-window.is-minimised .can-window-body {
+  display: none;
+}
+
+/* "~/path/" title, optionally followed by a dim meta value (count, size, name). */
+.can-window-path {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-4);
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.can-window-meta {
+  color: var(--can-text-lo);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.can-window-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.can-window-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--can-space-4);
+  padding: var(--can-space-5);
+  min-height: 0;
+}
+
+.can-window.is-grow .can-window-body {
+  flex: 1;
+}
+
+/* Floating window (dialogs, pickers, popovers). */
+.can-window.is-floating {
+  position: fixed;
+  z-index: var(--can-z-overlay);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+/* ===== Buttons ===== */
+
+.can-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  color: var(--can-text);
+  padding: var(--can-space-2);
+  border-radius: var(--can-radius-control);
+  cursor: pointer;
+}
+
+.can-icon-btn:hover:not(:disabled) {
+  background: var(--can-hover);
+  color: var(--can-text-hi);
+}
+
+.can-icon-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+.can-icon-btn.is-on,
+.can-icon-btn[aria-pressed='true'] {
+  color: var(--can-text-hi);
+}
+
+.can-icon-btn.is-danger:hover:not(:disabled) {
+  color: var(--can-danger);
+}
+
+/* On the desk (top bar, status line) icons use the chrome colour. */
+.can-topbar .can-icon-btn {
+  color: var(--can-chrome);
+}
+
+.can-topbar .can-icon-btn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.12);
+}
+
+.can-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--can-space-3);
+  padding: var(--can-space-3) 9px;
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+  background: transparent;
+  color: var(--can-text);
+  font-size: var(--can-font-size-control);
+  cursor: pointer;
+}
+
+.can-btn:hover:not(:disabled) {
+  color: var(--can-text-hi);
+  border-color: var(--can-text);
+}
+
+.can-btn.is-primary {
+  flex: 1;
+  color: var(--can-text-hi);
+  background: var(--can-strong);
+  border-color: var(--can-line-strong);
+}
+
+/* Small outlined chip-buttons ("+ wave  ramp  noise"). */
+.can-btn.is-mini {
+  padding: 2px 7px;
+  gap: var(--can-space-2);
+  font-size: var(--can-font-size-label);
+}
+
+.can-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* ===== Toolbar (segmented tool switcher in the top bar) ===== */
+
+.can-toolbar {
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  background: var(--can-win);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-window);
+  box-shadow: var(--can-shadow);
+}
+
+.can-tool {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-3);
+  padding: var(--can-space-2) 9px;
+  border: none;
+  border-radius: var(--can-radius-control);
+  background: transparent;
+  color: var(--can-text);
+  font-size: var(--can-font-size-control);
+  cursor: pointer;
+}
+
+.can-tool:hover {
+  color: var(--can-text-hi);
+  background: var(--can-hover);
+}
+
+.can-tool.is-active,
+.can-tool[aria-pressed='true'] {
+  color: var(--can-text-hi);
+  background: var(--can-strong);
+}
+
+/* Keyboard hint inside a tool / button. Turns accent when its tool is active. */
+.can-kbd {
+  font-family: inherit;
+  font-size: 9.5px;
+  line-height: var(--can-line-height-tight);
+  color: var(--can-text-lo);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-tiny);
+  padding: 0 3px;
+}
+
+.can-tool.is-active .can-kbd,
+.can-tool[aria-pressed='true'] .can-kbd {
+  color: var(--can-accent);
+  border-color: var(--can-accent-soft);
+}
+
+/* ===== Form controls ===== */
+
+.can-label {
+  color: var(--can-text);
+  font-size: var(--can-font-size-label);
+}
+
+.can-input,
+.can-select,
+.can-textarea {
+  width: 100%;
+  padding: 5px 7px;
+  background: var(--can-field);
+  color: var(--can-text-hi);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+  font-size: var(--can-font-size-control);
+  outline: none;
+}
+
+.can-input::placeholder,
+.can-textarea::placeholder {
+  color: var(--can-text-lo);
+}
+
+.can-input:focus,
+.can-select:focus,
+.can-textarea:focus {
+  border-color: var(--can-line-strong);
+}
+
+.can-textarea {
+  resize: vertical;
+  font-size: var(--can-font-size-body);
+  line-height: 1.35;
+}
+
+.can-select {
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--can-text) 50%),
+    linear-gradient(135deg, var(--can-text) 50%, transparent 50%);
+  background-position: calc(100% - 11px) 50%, calc(100% - 7px) 50%;
+  background-size: 4px 4px;
+  background-repeat: no-repeat;
+  padding-right: 20px;
+  cursor: pointer;
+}
+
+/* Label column + control column. */
+.can-control-grid {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: var(--can-space-3);
+  align-items: center;
+}
+
+/* Slider: hairline track, small square thumb, label left, value right. */
+.can-slider-row {
+  display: grid;
+  grid-template-columns: 50px 1fr 40px;
+  align-items: center;
+  gap: var(--can-space-4);
+  font-size: var(--can-font-size-label);
+  color: var(--can-text);
+}
+
+.can-value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--can-text-hi);
+}
+
+.can-range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.can-range::-webkit-slider-runnable-track {
+  height: 1px;
+  background: var(--can-line-strong);
+}
+
+.can-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--can-size-thumb);
+  height: var(--can-size-thumb);
+  margin-top: -4px;
+  border: none;
+  border-radius: 1px;
+  background: var(--can-text-hi);
+}
+
+.can-range::-moz-range-track {
+  height: 1px;
+  background: var(--can-line-strong);
+}
+
+.can-range::-moz-range-thumb {
+  width: var(--can-size-thumb);
+  height: var(--can-size-thumb);
+  border: none;
+  border-radius: 1px;
+  background: var(--can-text-hi);
+}
+
+.can-range:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* Checkbox: small square, accent fill with an inset gap when checked. */
+.can-checkbox {
+  -webkit-appearance: none;
+  appearance: none;
+  width: var(--can-size-check);
+  height: var(--can-size-check);
+  margin: 0;
+  flex: none;
+  border: 1px solid var(--can-line-strong);
+  border-radius: var(--can-radius-tiny);
+  background: transparent;
+  cursor: pointer;
+}
+
+.can-checkbox:checked {
+  background: var(--can-accent);
+  border-color: var(--can-accent);
+  box-shadow: inset 0 0 0 2px var(--can-win);
+}
+
+.can-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--can-font-size-label);
+  color: var(--can-text);
+  cursor: pointer;
+  user-select: none;
+}
+
+/* Segmented control (L / C / R, solid / gradient / per glyph). */
+.can-segmented {
+  display: flex;
+  overflow: hidden;
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+}
+
+.can-segmented > button {
+  padding: 3px var(--can-space-4);
+  border: none;
+  background: transparent;
+  color: var(--can-text);
+  font-size: var(--can-font-size-label);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.can-segmented > button + button {
+  border-left: 1px solid var(--can-line);
+}
+
+.can-segmented > button.is-active,
+.can-segmented > button[aria-pressed='true'] {
+  background: var(--can-strong);
+  color: var(--can-text-hi);
+}
+
+/* Colour swatch input + hex field. */
+.can-color-row {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-2);
+}
+
+.can-swatch-input {
+  width: 24px;
+  height: 22px;
+  flex: none;
+  padding: 2px;
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+  background: var(--can-field);
+  cursor: pointer;
+}
+
+.can-swatch-input::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.can-swatch-input::-webkit-color-swatch {
+  border: none;
+  border-radius: 1px;
+}
+
+/* ===== Lists ===== */
+
+.can-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.can-row {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-2);
+  padding: 2px 2px 2px var(--can-space-2);
+  border-radius: var(--can-radius-control);
+  border-top: 1px solid transparent;
+  cursor: pointer;
+}
+
+.can-row:hover {
+  background: var(--can-hover);
+}
+
+.can-row.is-selected,
+.can-row[aria-selected='true'] {
+  background: var(--can-select);
+  color: var(--can-text-hi);
+}
+
+/* Drop indicator while drag-reordering. */
+.can-row.is-drop-target {
+  border-top-color: var(--can-accent);
+}
+
+.can-row-label {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The "›" before a row label; accent on the primary/current row. */
+.can-caret {
+  color: var(--can-text-lo);
+  margin-right: var(--can-space-3);
+}
+
+.can-caret::before {
+  content: '›';
+}
+
+.can-row.is-primary .can-caret,
+.can-row[aria-current='true'] .can-caret {
+  color: var(--can-accent);
+}
+
+/* Row actions appear on hover / selection only. */
+.can-row-actions {
+  display: flex;
+  opacity: 0;
+}
+
+.can-row:hover .can-row-actions,
+.can-row.is-selected .can-row-actions,
+.can-row:focus-within .can-row-actions {
+  opacity: 1;
+}
+
+/* Two-line list item (title + meta), e.g. a font or file. */
+.can-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--can-radius-control);
+  background: transparent;
+  color: var(--can-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.can-item:hover {
+  background: var(--can-hover);
+}
+
+.can-item.is-selected,
+.can-item[aria-selected='true'] {
+  background: var(--can-select);
+  color: var(--can-text-hi);
+}
+
+.can-item-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--can-space-3);
+  font-size: var(--can-font-size-meta);
+  color: var(--can-text-lo);
+}
+
+/* ===== Cards, badges, hints ===== */
+
+/* A stacked, removable item inside a window (a modifier, filter, rule…). */
+.can-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--can-space-2);
+  padding: var(--can-space-3) var(--can-space-4);
+  background: var(--can-card);
+  border: 1px solid var(--can-line-soft);
+  border-left: 2px solid var(--can-line);
+  border-radius: var(--can-radius-control);
+}
+
+.can-card.is-selected {
+  border-left-color: var(--can-accent);
+}
+
+.can-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.can-card-title {
+  flex: 1;
+  color: var(--can-text-hi);
+  font-size: var(--can-font-size-control);
+}
+
+/* Tiny outlined tag ("var", "new", "beta"). */
+.can-badge {
+  padding: 0 3px;
+  border: 1px solid var(--can-accent-soft);
+  border-radius: var(--can-radius-tiny);
+  color: var(--can-accent);
+  font-size: 9px;
+  line-height: 1.35;
+}
+
+/* Lowercase, quiet empty-state / help text. */
+.can-empty {
+  padding: var(--can-space-4) 2px;
+  color: var(--can-text-lo);
+  font-size: var(--can-font-size-label);
+  line-height: 1.5;
+}
+
+/* Row of add-buttons: "+ wave ramp noise". */
+.can-add-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--can-space-2);
+  color: var(--can-text-lo);
+}
+
+/* ===== Canvas / stage area ===== */
+
+/* The stage sits directly on the desk; optional dot grid. */
+.can-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--can-radius-window);
+}
+
+.can-stage.is-dotted {
+  background-color: var(--can-desk);
+  background-image: radial-gradient(var(--can-desk-dot) 0.7px, transparent 0.8px);
+  background-size: 28px 28px;
+}
+
+/* Small floating info/action bar at the bottom of the stage. */
+.can-hud {
+  position: absolute;
+  bottom: var(--can-space-5);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-5);
+  max-width: calc(100% - 20px);
+  padding: 3px var(--can-space-5) 3px var(--can-space-2);
+  overflow: hidden;
+  background: var(--can-win);
+  border: 1px solid var(--can-line);
+  border-radius: var(--can-radius-window);
+  box-shadow: var(--can-shadow);
+  font-size: var(--can-font-size-meta);
+  color: var(--can-text-lo);
+  white-space: nowrap;
+}
+
+/* ===== Theme picker ("~ $ select-theme") ===== */
+
+.can-picker {
+  width: 300px;
+}
+
+.can-picker-list {
+  max-height: min(70vh, 560px);
+  margin: 0;
+  padding: var(--can-space-3) var(--can-space-6) var(--can-space-5);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.can-picker-list li + li {
+  border-top: 1px solid var(--can-line);
+}
+
+.can-picker-option {
+  display: flex;
+  align-items: center;
+  gap: var(--can-space-6);
+  width: 100%;
+  padding: 9px 2px;
+  border: none;
+  background: none;
+  color: var(--can-text-hi);
+  font-size: var(--can-font-size-lead);
+  text-align: left;
+  cursor: pointer;
+}
+
+.can-picker-option:hover .can-picker-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.can-picker-name {
+  flex: 1;
+}
+
+.can-picker-option[aria-checked='true']::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--can-accent);
+}
+
+/* Three-block theme swatch: [window | desk | accent]. */
+.can-swatch {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--can-line);
+}
+
+.can-swatch > span {
+  width: 11px;
+  height: 14px;
+}
+
+.can-swatch > span:first-child {
+  width: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .can-workspace,
+  .can-status-dot {
+    transition: none;
+  }
+}
