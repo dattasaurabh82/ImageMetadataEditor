@@ -8,9 +8,12 @@ import pillow_heif
 from PIL import Image, ImageOps
 
 import exif
+import limits
 
 log = logging.getLogger("ime.preview")
 pillow_heif.register_heif_opener()
+# Pillow's own guard against decompression bombs, set to our pixel cap.
+Image.MAX_IMAGE_PIXELS = limits.MAX_PIXELS
 
 MAX_SIDE = 1600
 
@@ -27,7 +30,9 @@ TURNS = {
 
 
 def _to_jpeg(image: Image.Image, turn: int = 1) -> bytes:
-    """Rotate upright, scale down, and encode as JPEG."""
+    """Rotate upright, scale down, and encode as JPEG. A picture over the pixel cap is not decoded."""
+    if image.width * image.height > limits.MAX_PIXELS:
+        raise ValueError("picture is over the pixel cap")
     image = ImageOps.exif_transpose(image)
     if turn in TURNS:
         image = image.transpose(TURNS[turn])
@@ -53,6 +58,6 @@ def make(path: Path, file_type: str) -> bytes | None:
                 return _to_jpeg(image, exif.orientation(path) if own == 1 else 1)
         with Image.open(path) as image:
             return _to_jpeg(image)
-    except Exception as err:  # Pillow raises many kinds of errors on odd files.
+    except Exception as err:  # Pillow raises many kinds of errors on odd files, a decompression bomb too.
         log.warning("preview failed for %s: %s", path, err)
         return None

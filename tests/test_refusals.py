@@ -5,6 +5,7 @@ import io
 import pytest
 from PIL import Image
 
+import limits
 import main
 import store
 from conftest import upload
@@ -123,16 +124,21 @@ def test_errors_and_pages_carry_safe_headers(client, images):
         assert answer.headers["x-content-type-options"] == "nosniff"
         assert answer.headers["x-frame-options"] == "DENY"
         assert answer.headers["cache-control"] == "no-store"
+        assert "strict-transport-security" not in answer.headers
 
 
 def test_csp_is_the_agreed_text():
     assert main.CSP == (
-        "default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; "
-        "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
-        "font-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
         "img-src 'self' data: blob: https://tile.openstreetmap.org; connect-src 'self'; "
         "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
     )
+
+
+def test_https_only_header_behind_a_proxy(client, monkeypatch):
+    monkeypatch.setattr(limits, "BEHIND_PROXY", True)
+    for answer in (client.get("/api/busy"), client.get("/api/preview/nope")):
+        assert answer.headers["strict-transport-security"] == "max-age=31536000"
 
 
 def test_health(client):
@@ -148,15 +154,24 @@ def test_unknown_api_route_answers_json(client):
 
 def test_password(client, monkeypatch):
     monkeypatch.setattr(main, "PASSWORD", "s3cret pass")
-    denied = client.get("/api/health")
+    denied = client.get("/api/busy")
     assert denied.status_code == 401
     assert denied.headers["www-authenticate"].startswith("Basic")
     assert is_plain_error(denied)
     assert denied.headers["content-security-policy"] == main.CSP
-    assert client.get("/api/health", auth=("anyone", "wrong")).status_code == 401
-    assert client.get("/api/health", headers={"Authorization": "Basic !!!"}).status_code == 401
-    assert client.get("/api/health", auth=("anyone", "s3cret pass")).status_code == 200
-    assert client.get("/api/health", auth=("", "s3cret pass")).status_code == 200
+    assert client.get("/api/busy", auth=("anyone", "wrong")).status_code == 401
+    assert client.get("/api/busy", headers={"Authorization": "Basic !!!"}).status_code == 401
+    assert client.get("/api/busy", auth=("anyone", "s3cret pass")).status_code == 200
+    assert client.get("/api/busy", auth=("", "s3cret pass")).status_code == 200
+    assert client.get("/").status_code == 401
+    assert client.get(f"/api/preview/{'0' * 32}").status_code == 401
+
+
+def test_health_answers_without_the_password(client, monkeypatch):
+    monkeypatch.setattr(main, "PASSWORD", "s3cret pass")
+    answer = client.get("/api/health")
+    assert answer.status_code == 200
+    assert sorted(answer.json()) == ["exiftool", "ok"]
 
 
 def test_open_address_needs_a_password(monkeypatch):

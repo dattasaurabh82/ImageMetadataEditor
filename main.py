@@ -30,35 +30,27 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 
 import exif
 import geocode
+import limits
 import preview
 import store
 
 log = logging.getLogger("ime")
 
-
-def _env_int(name: str, default: int) -> int:
-    """A whole number from the environment, or the default."""
-    try:
-        return int(os.environ.get(name, default))
-    except ValueError:
-        return default
-
-
-# Settings, all optional environment variables (spec section 9).
+# Settings, all optional environment variables (spec section 9). The ones for running in public are in limits.py.
 HOST = os.environ.get("IME_HOST", "127.0.0.1")
-PORT = _env_int("IME_PORT", 8017)
+PORT = limits.env_int("IME_PORT", 8017)
 PASSWORD = os.environ.get("IME_PASSWORD", "")
-MAX_UPLOAD_BYTES = _env_int("IME_MAX_UPLOAD_MB", 200) * 1024 * 1024
+MAX_UPLOAD_BYTES = limits.env_int("IME_MAX_UPLOAD_MB", 200) * 1024 * 1024
 
 STATIC_DIR = Path(__file__).parent / "static"
 CSP = (
-    "default-src 'self'; "
-    "script-src 'self' https://cdnjs.cloudflare.com; "
-    "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
-    "font-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; "
     "img-src 'self' data: blob: https://tile.openstreetmap.org; "
     "connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
 )
+HSTS = "max-age=31536000"
+# Routes that answer without the password.
+OPEN_PATHS = {"/api/health"}
 SAFE_HEADERS = {
     "Content-Security-Policy": CSP,
     "X-Content-Type-Options": "nosniff",
@@ -81,9 +73,18 @@ MAX_KEYWORD_LENGTH = 100
 class ApiError(Exception):
     """An error with a status code and one plain sentence for the person using the tool."""
 
-    def __init__(self, status: int, message: str):
+    def __init__(self, status: int, message: str, headers: dict | None = None):
         self.status = status
         self.message = message
+        self.headers = headers
+
+
+def _store_full() -> ApiError:
+    return ApiError(503, "The tool is full right now. Try again in a few minutes.")
+
+
+def _lookups_used_up() -> ApiError:
+    return ApiError(503, "The place search is resting until tomorrow.")
 
 
 # ---------- request models ----------
@@ -186,10 +187,11 @@ def check_bind() -> None:
 
 
 async def _cleanup_loop() -> None:
-    """Delete old uploads once a minute."""
+    """Delete old uploads and forget idle visitor addresses once a minute."""
     while True:
         await asyncio.sleep(60)
         await asyncio.to_thread(store.cleanup)
+        limits.limiter.sweep()
 
 
 @asynccontextmanager
@@ -231,7 +233,7 @@ def _authorized(header: str) -> bool:
 @app.middleware("http")
 async def guard(request: Request, call_next):
     """Password check, safe headers on every answer, and a plain sentence for any crash."""
-    if not _authorized(request.headers.get("authorization", "")):
+    if request.url.path not in OPEN_PATHS and not _authorized(request.headers.get("authorization", "")):
         response = _error(401, "A password is needed.", {"WWW-Authenticate": 'Basic realm="Image Metadata Editor"'})
     else:
         try:
@@ -240,6 +242,8 @@ async def guard(request: Request, call_next):
             log.exception("unhandled error on %s", request.url.path)
             response = _error(500, "Something went wrong on the server.")
     response.headers.update(SAFE_HEADERS)
+    if limits.BEHIND_PROXY:
+        response.headers["Strict-Transport-Security"] = HSTS
     if request.url.path.startswith("/api/"):
         response.headers["Cache-Control"] = "no-store"
     return response
@@ -247,7 +251,12 @@ async def guard(request: Request, call_next):
 
 @app.exception_handler(ApiError)
 async def _on_api_error(_: Request, err: ApiError):
-    return _error(err.status, err.message)
+    return _error(err.status, err.message, err.headers)
+
+
+@app.exception_handler(limits.Busy)
+async def _on_busy(_: Request, __: limits.Busy):
+    return _error(503, "The tool is busy right now. Try again in a moment.", {"Retry-After": "10"})
 
 
 @app.exception_handler(RequestValidationError)
@@ -306,14 +315,45 @@ def _find(upload_id: str) -> store.Upload:
     return upload
 
 
+def _address(request: Request) -> str:
+    """The visitor's address, see limits.client_address."""
+    peer = request.client.host if request.client else ""
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
+    return limits.client_address(peer, forwarded, limits.BEHIND_PROXY)
+
+
+def _over_limit(request: Request, kind: str) -> ApiError | None:
+    """Count one action for this visitor. An error to raise when the address is over its limit."""
+    wait = limits.allow(_address(request), kind)
+    if not wait:
+        return None
+    message = "Too many requests from your address. Wait a minute and try again."
+    return ApiError(429, message, {"Retry-After": str(wait)})
+
+
+def _limit(request: Request, kind: str) -> None:
+    """Refuse the action when this visitor's address is over its limit."""
+    if err := _over_limit(request, kind):
+        raise err
+
+
+def _heavy(work, *args):
+    """Run heavy work in a slot of the job queue."""
+    with limits.jobs.slot():
+        return work(*args)
+
+
 async def _read_form(request: Request):
-    """Read the multipart form. The size limit is enforced while the body streams in."""
+    """Read the multipart form. The size limit and the store cap are enforced while the body streams in."""
     too_large = ApiError(413, f"This file is too large. The limit is {MAX_UPLOAD_BYTES // (1024 * 1024)} MB.")
     if not request.headers.get("content-type", "").lower().startswith("multipart/form-data"):
         raise ApiError(400, "No file was sent.")
     declared = request.headers.get("content-length", "")
     if declared.isdigit() and int(declared) > MAX_UPLOAD_BYTES:
         raise too_large
+    room = limits.MAX_STORE_BYTES - await run_in_threadpool(store.used_bytes)
+    if room <= 0 or (declared.isdigit() and int(declared) > room):
+        raise _store_full()
 
     async def body():
         total = 0
@@ -321,6 +361,8 @@ async def _read_form(request: Request):
             total += len(chunk)
             if total > MAX_UPLOAD_BYTES:
                 raise too_large
+            if total > room:
+                raise _store_full()
             yield chunk
 
     try:
@@ -338,6 +380,9 @@ def _ingest(source, filename: str, last_modified: str) -> dict:
             shutil.copyfileobj(source, target)
         if incoming.stat().st_size == 0:
             raise ApiError(400, "This file is empty.")
+        # Uploads that streamed in side by side can pass the first check together.
+        if store.used_bytes() > limits.MAX_STORE_BYTES:
+            raise _store_full()
         found = exif.detect(incoming)
         if found is None:
             raise ApiError(415, "This file type is not supported.")
@@ -370,6 +415,10 @@ def _ingest(source, filename: str, last_modified: str) -> dict:
 
 @app.post("/api/upload")
 async def upload_image(request: Request):
+    _limit(request, "upload")
+    if limits.jobs.full():
+        # No point in taking the whole file when the line is full already.
+        raise limits.Busy
     form = await _read_form(request)
     try:
         file = form.get("file")
@@ -377,17 +426,18 @@ async def upload_image(request: Request):
             raise ApiError(400, "No file was sent.")
         last_modified = form.get("last_modified")
         last_modified = last_modified.strip() if isinstance(last_modified, str) else ""
-        return await run_in_threadpool(_ingest, file.file, file.filename or "", last_modified)
+        return await run_in_threadpool(_heavy, _ingest, file.file, file.filename or "", last_modified)
     finally:
         await form.close()
 
 
 @app.get("/api/preview/{upload_id}")
-def get_preview(upload_id: str):
+def get_preview(upload_id: str, request: Request):
+    _limit(request, "preview")
     upload = _find(upload_id)
     cached = upload.folder / "preview.jpg"
     if not cached.is_file():
-        data = preview.make(upload.original, upload.file_type)
+        data = _heavy(preview.make, upload.original, upload.file_type)
         if data is None:
             raise ApiError(404, "No preview is available for this file.")
         cached.write_bytes(data)
@@ -395,7 +445,8 @@ def get_preview(upload_id: str):
 
 
 @app.post("/api/apply/{upload_id}")
-def apply_changes(upload_id: str, body: ApplyBody):
+def apply_changes(upload_id: str, body: ApplyBody, request: Request):
+    _limit(request, "apply")
     upload = _find(upload_id)
     changes = body.fields.model_dump(include=body.fields.model_fields_set) if body.fields else {}
     if (changes or body.strip) and not exif.is_writable(upload.ext):
@@ -405,7 +456,7 @@ def apply_changes(upload_id: str, body: ApplyBody):
     # Every apply starts again from the untouched upload.
     copy = upload.folder / f"edited-{secrets.token_hex(8)}.{upload.ext}"
     try:
-        exif.apply(upload.original, copy, changes, body.strip, upload.file_type)
+        _heavy(exif.apply, upload.original, copy, changes, body.strip, upload.file_type)
     except exif.ExifError:
         copy.unlink(missing_ok=True)
         raise ApiError(500, "The changes could not be saved to this file.") from None
@@ -418,7 +469,8 @@ def apply_changes(upload_id: str, body: ApplyBody):
 
 
 @app.get("/api/geocode")
-def geocode_search(q: str = ""):
+def geocode_search(request: Request, q: str = ""):
+    _limit(request, "geocode")
     query = q.strip()
     if not query:
         raise ApiError(422, "Type a place to search for.")
@@ -426,15 +478,18 @@ def geocode_search(q: str = ""):
         raise ApiError(422, "The search text is too long.")
     try:
         return geocode.search(query)
+    except geocode.LookupsUsedUp:
+        raise _lookups_used_up() from None
     except geocode.GeocodeError:
         raise ApiError(502, "The place search is not reachable right now.") from None
 
 
 @app.get("/api/suggest")
-def geocode_suggest(q: str = ""):
-    """Places while typing. An unreachable service gives an empty list, typing must not show errors."""
+def geocode_suggest(request: Request, q: str = ""):
+    """Places while typing. Typing must not show errors: an unreachable service, a visitor over
+    the limit and a used up daily cap all give an empty list."""
     query = q.strip()
-    if len(query) < 3 or len(query) > 200:
+    if len(query) < 3 or len(query) > 200 or _over_limit(request, "suggest"):
         return []
     try:
         return geocode.suggest(query)
@@ -443,11 +498,14 @@ def geocode_suggest(q: str = ""):
 
 
 @app.get("/api/reverse")
-def geocode_reverse(lat: float, lon: float):
+def geocode_reverse(request: Request, lat: float, lon: float):
+    _limit(request, "reverse")
     if not (math.isfinite(lat) and math.isfinite(lon) and -90 <= lat <= 90 and -180 <= lon <= 180):
         raise ApiError(422, "The position is not valid.")
     try:
         return {"name": geocode.reverse(lat, lon)}
+    except geocode.LookupsUsedUp:
+        raise _lookups_used_up() from None
     except geocode.GeocodeError:
         raise ApiError(502, "The place search is not reachable right now.") from None
 
@@ -456,6 +514,12 @@ def geocode_reverse(lat: float, lon: float):
 def health():
     found = exif.version()
     return JSONResponse({"ok": found is not None, "exiftool": found}, status_code=200 if found else 503)
+
+
+@app.get("/api/busy")
+async def busy():
+    """How many heavy requests wait in line right now. Never waits itself."""
+    return {"waiting": limits.jobs.waiting}
 
 
 if STATIC_DIR.is_dir():

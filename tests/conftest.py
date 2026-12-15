@@ -13,6 +13,7 @@ from PIL import Image, ImageCms
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import exif  # noqa: E402
+import limits  # noqa: E402
 import main  # noqa: E402  (also registers the HEIF opener through preview.py)
 import store  # noqa: E402
 
@@ -68,8 +69,10 @@ def client(monkeypatch, tmp_path_factory):
     """A test client with its own upload folder, so a running server is not disturbed."""
     monkeypatch.setattr(main, "PASSWORD", "")
     monkeypatch.setattr(store, "ROOT", tmp_path_factory.mktemp("uploads") / "image-metadata-editor")
+    limits.reset()
     with TestClient(main.app) as test_client:
         yield test_client
+    limits.reset()
 
 
 @pytest.fixture(scope="session")

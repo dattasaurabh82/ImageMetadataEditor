@@ -10,6 +10,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import limits
+
 log = logging.getLogger("ime.geocode")
 
 BASE_URL = "https://nominatim.openstreetmap.org"
@@ -32,6 +34,16 @@ _last_photon = 0.0
 
 class GeocodeError(Exception):
     """Nominatim could not be reached or gave no usable answer."""
+
+
+class LookupsUsedUp(GeocodeError):
+    """Today's outside lookups are used up."""
+
+
+def _count_lookup() -> None:
+    """Count one real request to Photon or Nominatim against the daily cap."""
+    if not limits.lookups.take():
+        raise LookupsUsedUp("daily lookup cap reached")
 
 
 def _ssl_context() -> ssl.SSLContext:
@@ -69,6 +81,7 @@ def _cached(key: str, path: str, params: dict) -> object:
     """Answer from the cache, or fetch and remember it."""
     if key in _cache:
         return _cache[key]
+    _count_lookup()
     data = fetch(path, params)
     if len(_cache) >= CACHE_SIZE:
         _cache.pop(next(iter(_cache)))
@@ -121,6 +134,7 @@ def suggest(query: str) -> list[dict]:
     key = f"suggest:{query.lower()}"
     if key in _cache:
         return _cache[key]
+    _count_lookup()
     data = fetch_photon({"q": query, "limit": 5, "lang": "en"})
     places: list[dict] = []
     for item in (data.get("features") if isinstance(data, dict) else None) or []:

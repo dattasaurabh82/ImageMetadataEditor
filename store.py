@@ -44,6 +44,18 @@ def ttl_seconds() -> float:
         return 30 * 60
 
 
+def used_bytes() -> int:
+    """Disk used by all kept uploads together."""
+    total = 0
+    for path in ROOT.rglob("*"):
+        try:
+            if path.is_file():
+                total += path.stat().st_size
+        except OSError:
+            continue
+    return total
+
+
 def valid_id(upload_id: str) -> bool:
     """True when the id is 32 hex characters."""
     return bool(ID_PATTERN.fullmatch(upload_id))
