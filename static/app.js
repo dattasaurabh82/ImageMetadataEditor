@@ -945,6 +945,16 @@ function bindActions() {
   });
 }
 
+function bindLimits() {
+  const dialog = document.getElementById("limits");
+  document.getElementById("limits-open").addEventListener("click", () => dialog.showModal());
+  document.getElementById("limits-close").addEventListener("click", () => dialog.close());
+  // A click on the dark area around the window closes it too.
+  dialog.addEventListener("click", (event) => {
+    if (event.target === dialog) dialog.close();
+  });
+}
+
 function start() {
   paintIcons();
   fillOffsets();
@@ -954,6 +964,7 @@ function start() {
   bindKeywords();
   bindSearch();
   bindActions();
+  bindLimits();
   syncScreen();
 }
 

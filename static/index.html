@@ -173,9 +173,42 @@
   <footer class="can-statusbar statusbar">
     <div class="status-items" id="statusbar" role="status"></div>
     <span class="can-statusbar-end legal-links">
-      <a href="legal.html">impressum</a><span class="can-pipe"></span><a href="legal.html#datenschutz">datenschutz</a>
+      <button type="button" class="link-btn" id="limits-open" aria-haspopup="dialog">limits</button><span class="can-pipe"></span><a href="https://github.com/dattasaurabh82/ImageMetadataEditor" target="_blank" rel="noopener">github</a><span class="can-pipe"></span><a href="legal.html">impressum</a><span class="can-pipe"></span><a href="legal.html#datenschutz">datenschutz</a>
     </span>
   </footer>
 </div>
+
+<dialog class="limits" id="limits" aria-labelledby="limits-title">
+  <section class="can-window">
+    <header class="can-window-bar">
+      <span class="can-window-path" id="limits-title">~/limits/</span>
+      <span class="can-window-actions"><button type="button" class="can-icon-btn" id="limits-close" title="Close" aria-label="Close">&times;</button></span>
+    </header>
+    <div class="can-window-body">
+      <p class="limits-lead">What this tool cannot do.</p>
+      <h2>files</h2>
+      <ul>
+        <li>One image at a time. There is no batch editing.</li>
+        <li>JPEG, PNG, HEIC, TIFF, WebP and camera RAW files. Other formats are refused.</li>
+        <li>On the public site a file can be up to 75 MB and 120 megapixels.</li>
+        <li>Your upload is deleted 30 minutes after you last used it. Download your copy before that.</li>
+      </ul>
+      <h2>editing</h2>
+      <ul>
+        <li>Only the fields on this screen can be changed. Other metadata stays as it is.</li>
+        <li>Some RAW types can only be read. Then the download is switched off.</li>
+        <li>"Remove all" is switched off for RAW files. The camera's own notes are needed to develop the file.</li>
+        <li>"Remove all" on a TIFF can leave a few unusual tags behind.</li>
+        <li>The "created" date that Finder or Explorer shows is not part of the image. It cannot be shown or changed here.</li>
+      </ul>
+      <h2>the public site</h2>
+      <ul>
+        <li>It is one small server. When others are working you wait in line, and a full line turns you away for a moment.</li>
+        <li>There is a limit per visitor: 12 uploads in ten minutes.</li>
+        <li>The place search depends on OpenStreetMap services. When they do not answer, the search finds nothing.</li>
+      </ul>
+    </div>
+  </section>
+</dialog>
 </body>
 </html>

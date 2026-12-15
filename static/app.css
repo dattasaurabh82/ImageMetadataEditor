@@ -98,8 +98,63 @@ body {
   text-decoration: none;
 }
 
-.legal-links a:hover {
+.legal-links a:hover,
+.link-btn:hover {
   color: var(--can-text-hi);
+}
+
+/* A button that reads like the links next to it. */
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ===== Limits: a window above the page ===== */
+
+.limits {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  overflow: auto;
+}
+
+.limits::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.limits .can-window {
+  margin: 0;
+}
+
+.limits h2 {
+  margin: var(--can-space-6) 0 var(--can-space-2);
+  font-size: inherit;
+  font-weight: var(--can-font-weight-regular);
+  color: var(--can-text-hi);
+}
+
+.limits p,
+.limits ul {
+  margin: 0;
+}
+
+.limits ul {
+  padding-left: 1.4em;
+}
+
+.limits li + li {
+  margin-top: var(--can-space-2);
+}
+
+.limits .limits-lead {
+  color: var(--can-text-lo);
 }
 
 /* ===== Legal page ===== */
