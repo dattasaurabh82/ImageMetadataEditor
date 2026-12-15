@@ -68,15 +68,23 @@ sudo systemctl daemon-reload
 sudo systemctl restart image-metadata-editor
 ```
 
-- **[`deploy/Caddyfile`](deploy/Caddyfile)**: copy it again with the address written in, check it, reload Caddy. A reload does not drop visitors.
+- **[`deploy/image-metadata-editor.caddy`](deploy/image-metadata-editor.caddy)**, the site file: copy it again with the address written in, check the whole config, reload Caddy. A reload does not drop visitors.
 
 ```bash
-sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/image-metadata-editor.caddy | sudo tee /etc/caddy/sites/image-metadata-editor.caddy
 sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```
 
-Without a domain the file is [`deploy/Caddyfile.ip`](deploy/Caddyfile.ip) and the first line is the one in [part 5](#part-5-https-and-the-open-door).
+Without a domain the file is [`deploy/image-metadata-editor.ip.caddy`](deploy/image-metadata-editor.ip.caddy) and the first line is the one in [part 5](#part-5-https-and-the-open-door).
+
+- **[`deploy/Caddyfile`](deploy/Caddyfile)**, the main file that all sites on the server share: copy it, check, reload.
+
+```bash
+sudo cp /opt/image-metadata-editor/deploy/Caddyfile /etc/caddy/Caddyfile
+sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
 
 4. **Check** that the site answers. Run this from your computer.
 
@@ -366,7 +374,7 @@ journalctl -u image-metadata-editor -n 50
 
 The certificate comes from Let's Encrypt. With a domain it is the usual one. Without a domain it also works: Let's Encrypt issues a certificate for the bare IP address, valid about six days, and Caddy renews it by itself.
 
-There is one config for each case: [`deploy/Caddyfile`](deploy/Caddyfile) with a domain, [`deploy/Caddyfile.ip`](deploy/Caddyfile.ip) without. We ran this part without a domain first and added the domain afterwards, see [Adding a domain](#adding-a-domain).
+The config is split in two. [`deploy/Caddyfile`](deploy/Caddyfile) is the **main file**: it holds only what all sites on the server share, and loads every file in `/etc/caddy/sites/`. The tool brings its own **site file**: [`deploy/image-metadata-editor.caddy`](deploy/image-metadata-editor.caddy) with a domain, [`deploy/image-metadata-editor.ip.caddy`](deploy/image-metadata-editor.ip.caddy) without. Another project on the same server only adds its own file to `/etc/caddy/sites/` and never touches ours. We ran this part without a domain first and added the domain afterwards, see [Adding a domain](#adding-a-domain).
 
 > [!IMPORTANT]
 > Ubuntu's own Caddy package was too old for this when we looked (2.6). We install Caddy from its official package source and ran this part with `v2.11.9`.
@@ -388,16 +396,18 @@ v2.11.9 h1:bhZtcRKQOq0fuLvEgCdPYvUxXyGn9kzjG4lh2332DTE=
 
 After the install Caddy already runs, with a welcome page on port 80. Nobody sees it while the firewall is closed.
 
-2. **Put** our config in place, with the server's address written in. Without a domain, `<server-address>` is the public IP address:
+2. **Put** the main file and our site file in place, with the server's address written into the site file. Without a domain, `<server-address>` is the public IP address:
 
 ```bash
-sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/Caddyfile.ip | sudo tee /etc/caddy/Caddyfile
+sudo mkdir -p /etc/caddy/sites
+sudo cp /opt/image-metadata-editor/deploy/Caddyfile /etc/caddy/Caddyfile
+sed "s/SITE_ADDRESS/<server-address>/" /opt/image-metadata-editor/deploy/image-metadata-editor.ip.caddy | sudo tee /etc/caddy/sites/image-metadata-editor.caddy
 ```
 
-With a domain:
+With a domain, the last line is:
 
 ```bash
-sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/image-metadata-editor.caddy | sudo tee /etc/caddy/sites/image-metadata-editor.caddy
 ```
 
 3. **Check** the config, as the `caddy` user.
@@ -524,10 +534,10 @@ dig +short <domain>
 <server-ip>
 ```
 
-3. **Switch** Caddy to the config with a domain, check it, load it.
+3. **Switch** the site file to the one with a domain, check the config, load it.
 
 ```bash
-sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/Caddyfile | sudo tee /etc/caddy/Caddyfile
+sed "s/SITE_NAME/<domain>/; s/SITE_IP/<server-ip>/" /opt/image-metadata-editor/deploy/image-metadata-editor.caddy | sudo tee /etc/caddy/sites/image-metadata-editor.caddy
 sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
 sudo systemctl reload caddy
 ```

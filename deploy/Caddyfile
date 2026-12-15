@@ -1,7 +1,8 @@
-# Caddy config for the Image Metadata Editor on a server WITH a domain.
-# Without a domain, use the file Caddyfile.ip next to this one.
-# Install: see DEPLOY.md, part 5. Replace SITE_NAME with the domain and SITE_IP with the public IP address.
-# After editing this file, copy it again and run: sudo systemctl reload caddy
+# Main Caddy config of the server. It holds only what all sites share.
+# Each site brings its own file in /etc/caddy/sites/, named <project>.caddy.
+# Install: see DEPLOY.md, part 5. After changing this file or a site file:
+#   sudo -u caddy caddy validate --adapter caddyfile --config /etc/caddy/Caddyfile
+#   sudo systemctl reload caddy
 {
 	servers {
 		timeouts {
@@ -11,35 +12,4 @@
 	}
 }
 
-SITE_NAME {
-	# A little above the tool's own upload cap, so the tool gives the friendly answer.
-	request_body {
-		max_size 80MB
-	}
-
-	encode zstd gzip
-
-	# The tool listens on this machine only.
-	reverse_proxy 127.0.0.1:8017
-
-	# Access log, kept 14 days, as the privacy note says.
-	log {
-		output file /var/log/caddy/image-metadata-editor.log {
-			roll_size 10MiB
-			roll_keep_for 336h
-		}
-	}
-}
-
-# Visitors who still use the bare IP address are sent on to the name.
-# A certificate for a bare IP address is only issued under the "shortlived" profile.
-# Delete this block if the address should not answer at all.
-SITE_IP {
-	tls {
-		issuer acme {
-			profile shortlived
-		}
-	}
-
-	redir https://SITE_NAME{uri} permanent
-}
+import sites/*.caddy

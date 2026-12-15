@@ -1,16 +1,7 @@
-# Caddy config for the Image Metadata Editor on a server WITHOUT a domain.
-# With a domain, use the file Caddyfile next to this one.
-# Install: see DEPLOY.md, part 5. Replace SITE_ADDRESS with the public IP address of the server.
-# After editing this file, copy it again and run: sudo systemctl reload caddy
-{
-	servers {
-		timeouts {
-			read_header 15s
-			idle 2m
-		}
-	}
-}
-
+# Site file of the Image Metadata Editor, for a server WITHOUT a domain.
+# With a domain, use image-metadata-editor.caddy next to this one.
+# Goes to /etc/caddy/sites/image-metadata-editor.caddy, with SITE_ADDRESS replaced by the public IP address.
+# See DEPLOY.md, part 5.
 SITE_ADDRESS {
 	# A certificate for a bare IP address is only issued under the "shortlived" profile:
 	# valid about six days, renewed by Caddy itself. With a domain this block works too.

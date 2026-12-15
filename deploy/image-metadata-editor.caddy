@@ -1,0 +1,36 @@
+# Site file of the Image Metadata Editor, for a server WITH a domain.
+# Without a domain, use image-metadata-editor.ip.caddy next to this one.
+# Goes to /etc/caddy/sites/image-metadata-editor.caddy, with SITE_NAME replaced by the domain
+# and SITE_IP by the public IP address. See DEPLOY.md, part 5.
+SITE_NAME {
+	# A little above the tool's own upload cap, so the tool gives the friendly answer.
+	request_body {
+		max_size 80MB
+	}
+
+	encode zstd gzip
+
+	# The tool listens on this machine only.
+	reverse_proxy 127.0.0.1:8017
+
+	# Access log, kept 14 days, as the privacy note says.
+	log {
+		output file /var/log/caddy/image-metadata-editor.log {
+			roll_size 10MiB
+			roll_keep_for 336h
+		}
+	}
+}
+
+# Visitors who still use the bare IP address are sent on to the name.
+# A certificate for a bare IP address is only issued under the "shortlived" profile.
+# Delete this block if the address should not answer at all.
+SITE_IP {
+	tls {
+		issuer acme {
+			profile shortlived
+		}
+	}
+
+	redir https://SITE_NAME{uri} permanent
+}
