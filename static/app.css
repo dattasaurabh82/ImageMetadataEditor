@@ -337,11 +337,11 @@ a.can-btn {
   color: var(--can-text-hi);
 }
 
-.intro-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 7px;
+.intro h2 {
+  margin: var(--can-space-6) 0 var(--can-space-2);
+  font-size: inherit;
+  font-weight: var(--can-font-weight-regular);
+  color: var(--can-text-hi);
 }
 
 /* ===== Guide pages: one task each ===== */
