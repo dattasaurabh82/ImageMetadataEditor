@@ -356,6 +356,7 @@ ImageMetadataEditor/
 │   ├── app.css
 │   ├── app.js
 │   ├── legal.html     imprint and privacy note
+│   ├── *-photo-*.html, edit-heic-metadata.html   four short guide pages, one task each
 │   ├── can/           the CAN design language css
 │   └── vendor/        our copies of Leaflet, Font Awesome, the font
 ├── deploy/            files that go onto the server

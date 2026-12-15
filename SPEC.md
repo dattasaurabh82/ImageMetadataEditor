@@ -184,6 +184,10 @@ Status codes: `400` for a malformed id, `404` for an unknown or expired id, `413
 
 When a password is set, every route asks for it, except `/api/health`.
 
+### `GET /robots.txt` and `GET /sitemap.xml`
+
+For search engines. Both are built for the address the visitor used, so they are right on any host. The sitemap lists the start page and the guide pages, not the legal page. `robots.txt` keeps crawlers out of `/api/`.
+
 ### `GET /api/busy`
 
 Answers `{"waiting": 2}`: how many heavy requests wait in line right now. It never waits itself. The page asks it every 1.5 seconds while an upload or a download is pending, and shows "waiting in line, others are ahead" when the number is above zero.
