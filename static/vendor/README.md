@@ -41,6 +41,28 @@ To update:
 
 The icon names the page uses are listed in one place, `ICONS` at the top of [app.js](../app.js).
 
+## Pixelarticons
+
+- **Version**: `2.4.2`
+- **Folder**: `pixelarticons/`
+- **Files**: `images.svg` (the one icon we use), `LICENSE`
+- **Downloaded from**: `https://cdn.jsdelivr.net/npm/pixelarticons@2.4.2/`
+- **License**: MIT, by Gerrit Halfmann
+- **Used for**: the site icon in the browser tab. The files the page links are made from it and live one folder up: [favicon.svg](../favicon.svg), [favicon.ico](../favicon.ico), [apple-touch-icon.png](../apple-touch-icon.png).
+
+What the three files are:
+
+- `favicon.svg`: the icon's path with two colours. Dark ink (`#151515`) on a light tab bar, light ink (`#d6d6d6`) on a dark one, switched by `prefers-color-scheme` inside the file.
+- `favicon.ico`: 16, 32 and 48 px in a middle grey (`#878787`) that shows on both, for browsers that do not take the svg.
+- `apple-touch-icon.png`: 180 px, light ink on the page's dark background, for a phone's home screen.
+
+To change the icon:
+
+1. Download the new svg from the same package into `pixelarticons/`.
+2. Put its `<path>` into `favicon.svg` in place of the old one.
+3. Draw `favicon.ico` and `apple-touch-icon.png` again from it, on the icon's 24 unit grid.
+4. Change the file name and version in this file.
+
 ## IBM Plex Mono
 
 - **Version**: `@fontsource/ibm-plex-mono` `5.3.2`, the version jsDelivr gave for `@5` on the download day

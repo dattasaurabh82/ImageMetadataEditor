@@ -356,9 +356,10 @@ ImageMetadataEditor/
 │   ├── app.css
 │   ├── app.js
 │   ├── legal.html     imprint and privacy note
+│   ├── favicon.svg, favicon.ico, apple-touch-icon.png   the site icon, light and dark
 │   ├── *-photo-*.html, edit-heic-metadata.html   four short guide pages, one task each
 │   ├── can/           the CAN design language css
-│   └── vendor/        our copies of Leaflet, Font Awesome, the font
+│   └── vendor/        our copies of Leaflet, Font Awesome, the font, the icon the site icon is made from
 ├── deploy/            files that go onto the server
 ├── tests/
 ├── mock/              the first UI mock, kept as a reference
